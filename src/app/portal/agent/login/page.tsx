@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Button, Form, Input, message } from "antd";
 import {
   ArrowLeft,
@@ -18,10 +18,13 @@ import {
   agentPinResetSendOtp,
   agentPinSetupSendOtp,
   agentPinStatus,
+  sendOtp,
 } from "@/lib/api";
+import { getPostAuthPath } from "@/lib/auth-routes";
 import { useAuth } from "@/providers/AuthProvider";
 
 type Mode = "login" | "setup" | "reset";
+type Audience = "agent" | "user";
 
 function digitsOnly(value: string, max = 8) {
   return value.replace(/\D/g, "").slice(0, max);
@@ -30,6 +33,7 @@ function digitsOnly(value: string, max = 8) {
 function AgentLoginForm() {
   const {
     loginWithAgentPin,
+    loginWithOtp,
     setupAgentPin,
     resetAgentPin,
     user,
@@ -40,6 +44,10 @@ function AgentLoginForm() {
   const nextPath = searchParams.get("next") || "/portal/agent";
 
   const [mode, setMode] = useState<Mode>("login");
+  const [audience, setAudience] = useState<Audience>("agent");
+  const [otpStep, setOtpStep] = useState<"phone" | "otp">("phone");
+  const [otpCode, setOtpCode] = useState("");
+  const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
   const [phone, setPhone] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [debugCode, setDebugCode] = useState<string | null>(null);
@@ -197,19 +205,97 @@ function AgentLoginForm() {
     form.resetFields(["code", "pin", "pin_confirm"]);
   };
 
+  const switchAudience = (next: Audience) => {
+    setAudience(next);
+    setOtpStep("phone");
+    setOtpCode("");
+    setDebugCode(null);
+    setMode("login");
+  };
+
+  const handleSendUserOtp = async (phoneValue?: string) => {
+    const p = digitsOnly(phoneValue ?? phone);
+    if (p.length !== 8) {
+      message.error("Утасны дугаар 8 оронтой байх ёстой");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await sendOtp(p);
+      setPhone(p);
+      form.setFieldsValue({ phone: p });
+      setOtpStep("otp");
+      setOtpCode("");
+      setCooldown(60);
+      setDebugCode(res.debug_code || null);
+      message.success(res.sms_sent ? "SMS код илгээлээ" : "Код үүсгэлээ (debug)");
+    } catch (err: unknown) {
+      const data = (
+        err as { response?: { data?: { detail?: string; phone?: string; retry_after?: number } } }
+      )?.response?.data;
+      if (data?.retry_after) setCooldown(data.retry_after);
+      message.error(data?.detail || data?.phone || "SMS илгээхэд алдаа гарлаа");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleVerifyUserOtp = async (raw?: string) => {
+    const c = (raw ?? otpCode).replace(/\D/g, "");
+    if (c.length !== 6) {
+      message.error("6 оронтой код оруулна уу");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const me = await loginWithOtp(phone, c);
+      message.success("Амжилттай нэвтэрлээ");
+      const dest = !me.profile_completed ? "/profile/setup" : getPostAuthPath(me);
+      if (dest.startsWith("http")) {
+        window.location.assign(dest);
+      } else {
+        router.push(dest);
+      }
+    } catch (err: unknown) {
+      const data = (err as { response?: { data?: { detail?: string; code?: string } } })
+        ?.response?.data;
+      message.error(data?.detail || data?.code || "Код буруу байна");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const onOtpDigit = (index: number, value: string) => {
+    const digit = value.replace(/\D/g, "").slice(-1);
+    const chars = otpCode.padEnd(6, " ").split("");
+    chars[index] = digit || " ";
+    const next = chars.join("").replace(/ /g, "").slice(0, 6);
+    setOtpCode(next);
+    if (digit && index < 5) otpRefs.current[index + 1]?.focus();
+    if (next.length === 6) void handleVerifyUserOtp(next);
+  };
+
   if (!loading && user?.agent_profile?.agent_type === "individual") {
     return null;
   }
 
   const title =
-    mode === "login"
-      ? "Агент нэвтрэх"
-      : mode === "setup"
-        ? "PIN тохируулах"
-        : "PIN сэргээх";
+    mode === "setup"
+      ? "PIN тохируулах"
+      : mode === "reset"
+        ? "PIN сэргээх"
+        : audience === "user"
+          ? otpStep === "otp"
+            ? "Код оруулах"
+            : "Хэрэглэгч нэвтрэх"
+          : "Агент нэвтрэх";
   const subtitle =
     mode === "login"
-      ? "Утасны дугаар болон 6 оронтой PIN код"
+      ? audience === "user"
+        ? otpStep === "otp"
+          ? `${phone} дугаар руу илгээсэн 6 оронтой код`
+          : "Утасны дугаараар нэг удаагийн код авна"
+        : "Утасны дугаар болон 6 оронтой PIN код"
       : `${phone} руу илгээсэн SMS кодоор шинэ PIN тохируулна`;
 
   return (
@@ -235,6 +321,130 @@ function AgentLoginForm() {
 
         <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8">
           {mode === "login" ? (
+            <div className="mb-5 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => switchAudience("agent")}
+                className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
+                  audience === "agent"
+                    ? "bg-white text-[#183E95] shadow-sm"
+                    : "text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                Агент · PIN
+              </button>
+              <button
+                type="button"
+                onClick={() => switchAudience("user")}
+                className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
+                  audience === "user"
+                    ? "bg-white text-[#183E95] shadow-sm"
+                    : "text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                Хэрэглэгч · OTP
+              </button>
+            </div>
+          ) : null}
+          {mode === "login" && audience === "user" ? (
+            otpStep === "phone" ? (
+              <Form
+                form={form}
+                layout="vertical"
+                requiredMark={false}
+                size="large"
+                onFinish={(v) => handleSendUserOtp(v.phone)}
+                initialValues={{ phone }}
+              >
+                <Form.Item
+                  name="phone"
+                  label={<span className="font-medium text-slate-700">Утасны дугаар</span>}
+                  rules={[
+                    { required: true, message: "Утас оруулна уу" },
+                    { pattern: /^\d{8}$/, message: "Яг 8 оронтой тоо" },
+                  ]}
+                  getValueFromEvent={(e) => digitsOnly(e.target.value)}
+                >
+                  <Input
+                    prefix={<Phone className="h-4 w-4 text-slate-400" />}
+                    placeholder="99112233"
+                    inputMode="numeric"
+                    maxLength={8}
+                    className="!rounded-xl !border-slate-200 !font-mono !tracking-wider"
+                    autoComplete="tel"
+                    onChange={(e) => setPhone(digitsOnly(e.target.value))}
+                  />
+                </Form.Item>
+                <Button
+                  type="primary"
+                  htmlType="submit"
+                  block
+                  loading={submitting}
+                  className="!mt-1 !h-12 !rounded-xl !font-semibold"
+                  icon={<ArrowRight className="h-4 w-4" />}
+                  iconPosition="end"
+                >
+                  Код авах
+                </Button>
+              </Form>
+            ) : (
+              <div>
+                {debugCode ? (
+                  <p className="mb-4 rounded-xl bg-amber-50 px-3 py-2 text-center text-xs text-amber-800">
+                    Debug код: <span className="font-mono font-bold">{debugCode}</span>
+                  </p>
+                ) : null}
+                <div className="mb-5 flex justify-center gap-2">
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <input
+                      key={i}
+                      ref={(el) => {
+                        otpRefs.current[i] = el;
+                      }}
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={1}
+                      value={otpCode[i] || ""}
+                      onChange={(e) => onOtpDigit(i, e.target.value)}
+                      className="h-12 w-10 rounded-xl border border-slate-200 text-center font-mono text-lg font-bold text-slate-900 outline-none focus:border-[#183E95] focus:ring-2 focus:ring-[#183E95]/20"
+                      autoFocus={i === 0}
+                    />
+                  ))}
+                </div>
+                <Button
+                  type="primary"
+                  block
+                  loading={submitting}
+                  onClick={() => void handleVerifyUserOtp()}
+                  className="!h-12 !rounded-xl !font-semibold"
+                >
+                  Баталгаажуулах
+                </Button>
+                <div className="mt-4 flex items-center justify-between text-sm">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOtpStep("phone");
+                      setOtpCode("");
+                      setDebugCode(null);
+                    }}
+                    className="inline-flex items-center gap-1 font-medium text-slate-500 hover:text-[#183E95]"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                    Дугаар солих
+                  </button>
+                  <button
+                    type="button"
+                    disabled={cooldown > 0 || submitting}
+                    onClick={() => void handleSendUserOtp(phone)}
+                    className="font-semibold text-[#183E95] disabled:text-slate-300"
+                  >
+                    {cooldown > 0 ? `Дахин (${cooldown}с)` : "Дахин илгээх"}
+                  </button>
+                </div>
+              </div>
+            )
+          ) : mode === "login" ? (
             <Form
               form={form}
               layout="vertical"
@@ -393,7 +603,7 @@ function AgentLoginForm() {
             </Form>
           )}
 
-          {mode === "login" ? (
+          {mode === "login" && audience === "agent" ? (
             <div className="mt-6 border-t border-slate-100 pt-5 text-center">
               <button
                 type="button"
@@ -408,9 +618,8 @@ function AgentLoginForm() {
         </div>
 
         <p className="mt-6 text-center text-sm text-slate-500">
-          Хэрэглэгч үү?{" "}
-          <Link href="/login" className="font-semibold text-[#183E95] hover:underline">
-            Утсаар нэвтрэх
+          <Link href="/" className="font-semibold text-[#183E95] hover:underline">
+            Нүүр хуудас
           </Link>
         </p>
       </div>

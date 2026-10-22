@@ -133,6 +133,9 @@ export function PropertyRowCard({ property }: PropertyRowCardProps) {
                       {landRight}
                     </span>
                   ) : null}
+                  {property.has_object ? (
+                    <span className="font-medium text-slate-600">Объекттэй</span>
+                  ) : null}
                 </>
               ) : (
                 <>

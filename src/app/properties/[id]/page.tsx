@@ -86,6 +86,7 @@ export default async function PropertyDetailPage({ params }: PageProps) {
                     agent={property.agent_detail}
                     poster={property.posted_by_detail}
                     listingOwnerType={property.listing_owner_type}
+                    listingPhone={property.contact_phone}
                   />
                 </PropertyOfferPanel>
 

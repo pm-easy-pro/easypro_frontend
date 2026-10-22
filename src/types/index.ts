@@ -46,6 +46,7 @@ export interface Agent {
   organization_name?: string | null;
   organization_detail?: OrganizationBrief | null;
   phone: string;
+  contact_phones?: string[];
   email: string;
   address?: string;
   slug: string;
@@ -185,6 +186,8 @@ export interface Property {
   land_contract_end?: string | null;
   land_use_type?: string;
   land_use_type_display?: string;
+  has_object?: boolean;
+  contact_phone?: string;
   /** public | company | network */
   visibility_scopes?: string[];
   created_at: string;
@@ -239,6 +242,7 @@ export interface PropertyFilters {
   posted_by?: string;
   mine?: boolean;
   exclude_property_type?: string;
+  has_object?: string;
 }
 
 export interface SubscriptionPackage {

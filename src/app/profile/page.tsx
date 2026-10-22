@@ -14,6 +14,7 @@ import {
   UserRound,
 } from "lucide-react";
 
+import { ContactPhonesEditor } from "@/components/profile/ContactPhonesEditor";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { getAgentPortalUrl } from "@/lib/portals";
 import { AuthLoadingScreen, useRequireAuth } from "@/hooks/useRequireAuth";
@@ -28,6 +29,7 @@ function ProfilePageContent() {
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [clearAvatar, setClearAvatar] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [extraPhones, setExtraPhones] = useState<string[]>([]);
 
   useEffect(() => {
     if (!user) return;
@@ -45,6 +47,7 @@ function ProfilePageContent() {
     });
     setAvatarFile(null);
     setClearAvatar(false);
+    setExtraPhones(user.agent_profile?.contact_phones || []);
   }, [user, form]);
 
   if (loading || !user) {
@@ -116,6 +119,7 @@ function ProfilePageContent() {
               display_name: (values.display_name || "").trim(),
               title: (values.title || "").trim(),
               bio: (values.bio || "").trim(),
+              contact_phones: extraPhones,
             }
           : {}),
         avatar: avatarFile || undefined,
@@ -243,6 +247,15 @@ function ProfilePageContent() {
                   />
                   <p className="mt-1 text-xs text-slate-400">OTP нэвтрэлтээр баталгаажсан</p>
                 </Form.Item>
+                {isIndividualAgent ? (
+                  <Form.Item label="Нэмэлт дугаар">
+                    <ContactPhonesEditor
+                      loginPhone={user.phone}
+                      extras={extraPhones}
+                      onChange={setExtraPhones}
+                    />
+                  </Form.Item>
+                ) : null}
                 {isIndividualAgent ? (
                   <>
                     <Form.Item name="display_name" label="Агентын нэршил">

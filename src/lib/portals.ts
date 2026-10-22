@@ -37,11 +37,12 @@ export function getMainSiteUrl(path = "/") {
   return `${origin}${normalized}`;
 }
 
-/** Agent portal — agent.easypro.mn (local: /portal/agent) */
+/** Agent portal lives on the main site: /portal/agent */
 export function getAgentPortalUrl(path = "/") {
-  const origin = getPortalOrigin("agent").replace(/\/$/, "");
+  const origin = getPortalOrigin("main").replace(/\/$/, "");
   const normalized = path.startsWith("/") ? path : `/${path}`;
-  return `${origin}${normalized}`;
+  const suffix = normalized === "/" ? "" : normalized;
+  return `${origin}/portal/agent${suffix}`;
 }
 
 /** Company portal — company.easypro.mn (local: /agent) */

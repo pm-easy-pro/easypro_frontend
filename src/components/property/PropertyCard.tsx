@@ -174,6 +174,9 @@ export function PropertyCard({ property }: PropertyCardProps) {
                   </span>
                 ) : null}
                 {landUse ? <span className="text-slate-500">{landUse}</span> : null}
+                {property.has_object ? (
+                  <span className="text-slate-500">Объекттэй</span>
+                ) : null}
               </>
             ) : (
               <>

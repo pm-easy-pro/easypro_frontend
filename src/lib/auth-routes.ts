@@ -25,7 +25,7 @@ export function getPostAuthPath(
   }
 
   if (user.agent_profile?.agent_type === "individual") {
-    return getPortalOrigin("agent");
+    return "/portal/agent";
   }
 
   return "/";

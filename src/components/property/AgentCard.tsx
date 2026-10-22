@@ -11,6 +11,7 @@ interface AgentCardProps {
   agent?: Agent | null;
   poster?: AppUser | null;
   listingOwnerType?: ListingOwnerType;
+  listingPhone?: string | null;
   /** Nested inside offer panel — no outer card chrome */
   embedded?: boolean;
 }
@@ -124,6 +125,7 @@ export function AgentCard({
   agent,
   poster,
   listingOwnerType,
+  listingPhone,
   embedded = false,
 }: AgentCardProps) {
   const shell = embedded
@@ -136,7 +138,7 @@ export function AgentCard({
       [poster?.first_name, poster?.last_name].filter(Boolean).join(" ") ||
       poster?.username ||
       "Хувь хүн";
-    const phone = poster?.phone || "";
+    const phone = listingPhone || poster?.phone || "";
     const listingsHref = poster?.id ? `/owners/${poster.id}` : undefined;
 
     return (
@@ -226,7 +228,9 @@ export function AgentCard({
               </Link>
               {agent.is_verified ? <VerifiedBadge /> : null}
             </div>
-            {agent.phone ? <p className="mt-1 text-sm text-slate-600">{agent.phone}</p> : null}
+            {(listingPhone || agent.phone) ? (
+              <p className="mt-1 text-sm text-slate-600">{listingPhone || agent.phone}</p>
+            ) : null}
           </div>
         </div>
         {isUsefulExtra(agent.bio, companyName) ? (
@@ -238,7 +242,10 @@ export function AgentCard({
             <span>{agent.address}</span>
           </p>
         ) : null}
-        <ContactActions phone={agent.phone} listingsHref={`/agents/${agent.id}`} />
+        <ContactActions
+          phone={listingPhone || agent.phone}
+          listingsHref={`/agents/${agent.id}`}
+        />
       </div>
     );
   }
@@ -246,7 +253,7 @@ export function AgentCard({
   const personTitle = [agent.title, agent.display_name || agent.display_label]
     .filter(Boolean)
     .join(" ");
-  const contactPhone = agent.phone || org?.phone;
+  const contactPhone = listingPhone || agent.phone || org?.phone;
   const companyName = org?.company_name || "";
   const showVerified = Boolean(agent.is_verified || org?.is_verified);
   const usefulBio = isUsefulExtra(org?.bio || agent.bio, companyName || personTitle);

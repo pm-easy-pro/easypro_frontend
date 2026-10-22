@@ -288,7 +288,7 @@ export default function DashboardAgentsPage() {
             </div>
             <Paragraph type="secondary" className="!mb-0 text-sm">
               SMS шаардлагагүй. Шинэ 6 оронтой PIN шууд тохируулна. Агент
-              agent.easypro.mn дээр утас + энэ PIN-ээр нэвтэрнэ.
+              easypro.mn агент нэвтрэлт дээр утас + энэ PIN-ээр нэвтэрнэ.
             </Paragraph>
             <Form
               form={pinForm}

@@ -75,6 +75,20 @@ export function CompactFilterBar({
             />
           ) : null}
 
+          {landMode ? (
+            <Select
+              allowClear
+              placeholder="Объект"
+              className={selectClass}
+              value={filters.has_object}
+              onChange={(v) => onChange({ has_object: v, page: undefined })}
+              options={[
+                { value: "true", label: "Объекттэй" },
+                { value: "false", label: "Объектгүй" },
+              ]}
+            />
+          ) : null}
+
           {!hidePaymentTerms ? (
             <PaymentTermsSelect
               options={options.payment_terms}

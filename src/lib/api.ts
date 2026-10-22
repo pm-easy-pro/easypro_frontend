@@ -415,6 +415,7 @@ export interface ProfileUpdatePayload {
   invite_code?: string;
   avatar?: File | null;
   clear_avatar?: boolean;
+  contact_phones?: string[];
 }
 
 export async function updateMe(payload: ProfileUpdatePayload) {

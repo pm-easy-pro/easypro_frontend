@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Card, Form, Input, Tag, Typography, message } from "antd";
 import { Camera, Trash2, User } from "lucide-react";
 
+import { ContactPhonesEditor } from "@/components/profile/ContactPhonesEditor";
 import { useAuth } from "@/providers/AuthProvider";
 
 const { Title, Paragraph, Text } = Typography;
@@ -20,6 +21,7 @@ export default function AgentPortalProfilePage() {
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [clearAvatar, setClearAvatar] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [extraPhones, setExtraPhones] = useState<string[]>([]);
 
   useEffect(() => {
     if (!user) return;
@@ -35,6 +37,7 @@ export default function AgentPortalProfilePage() {
     });
     setAvatarFile(null);
     setClearAvatar(false);
+    setExtraPhones(profile?.contact_phones || []);
   }, [user, profile, form]);
 
   const currentAvatar =
@@ -95,6 +98,7 @@ export default function AgentPortalProfilePage() {
         title: values.title.trim(),
         email: values.email.trim(),
         bio: values.bio.trim(),
+        contact_phones: extraPhones,
         first_name: values.display_name.trim().split(/\s+/)[0] || undefined,
         avatar: avatarFile || undefined,
         clear_avatar: clearAvatar && !avatarFile,
@@ -244,8 +248,15 @@ export default function AgentPortalProfilePage() {
               className="!rounded-xl !bg-slate-50"
             />
             <p className="mt-1 text-xs text-slate-400">
-              Утасны дугаар нэвтрэлттэй холбоотой — солих боломжгүй
+              Нэвтрэх дугаар солигдохгүй. Нэмэлт дугаараа доор оруулна.
             </p>
+          </Form.Item>
+          <Form.Item label="Нэмэлт дугаар">
+            <ContactPhonesEditor
+              loginPhone={user?.phone || profile?.phone || ""}
+              extras={extraPhones}
+              onChange={setExtraPhones}
+            />
           </Form.Item>
           <Form.Item label="Компани">
             <Input

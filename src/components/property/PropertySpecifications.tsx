@@ -134,6 +134,11 @@ export function PropertySpecifications({ property }: PropertySpecificationsProps
           : null,
       },
       {
+        icon: Building2,
+        label: "Объект",
+        value: property.has_object ? "Объекттэй" : "Объектгүй",
+      },
+      {
         icon: Trees,
         label: "Ашиглалтын төрөл",
         value:

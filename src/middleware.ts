@@ -4,7 +4,6 @@ import type { NextRequest } from "next/server";
 import { getPortalFromHost } from "@/lib/portals";
 
 const MAIN_ORIGIN = process.env.NEXT_PUBLIC_MAIN_ORIGIN || "https://easypro.mn";
-const AGENT_ORIGIN = process.env.NEXT_PUBLIC_AGENT_ORIGIN || "https://agent.easypro.mn";
 const COMPANY_ORIGIN = process.env.NEXT_PUBLIC_COMPANY_ORIGIN || "https://company.easypro.mn";
 const DASHBOARD_ORIGIN =
   process.env.NEXT_PUBLIC_DASHBOARD_ORIGIN || "https://dashboard.easypro.mn";
@@ -28,11 +27,6 @@ export function middleware(request: NextRequest) {
     }
     if (pathname === "/dashboard" || pathname.startsWith("/dashboard/")) {
       const dest = new URL(`${pathname}${search}`, DASHBOARD_ORIGIN);
-      return NextResponse.redirect(dest);
-    }
-    if (pathname === "/portal/agent" || pathname.startsWith("/portal/agent/")) {
-      const stripped = pathname.replace(/^\/portal\/agent/, "") || "/";
-      const dest = new URL(`${stripped}${search}`, AGENT_ORIGIN);
       return NextResponse.redirect(dest);
     }
   }
@@ -63,22 +57,17 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // agent.easypro.mn → serve /portal/agent/*
+  // Legacy agent.easypro.mn → main site /portal/agent
   if (portal === "agent") {
-    if (pathname.startsWith("/agent") || pathname.startsWith("/dashboard")) {
-      return NextResponse.redirect(new URL("/", AGENT_ORIGIN));
+    let rest = pathname;
+    if (rest === "/portal/agent" || rest.startsWith("/portal/agent/")) {
+      rest = rest.replace(/^\/portal\/agent/, "") || "/";
     }
-    const url = request.nextUrl.clone();
-    if (!pathname.startsWith("/portal/agent")) {
-      url.pathname =
-        pathname === "/" ? "/portal/agent" : `/portal/agent${pathname}`;
-      return NextResponse.rewrite(url);
-    }
-    return NextResponse.next();
+    const suffix = rest === "/" ? "" : rest;
+    const dest = new URL(`/portal/agent${suffix}${search}`, MAIN_ORIGIN);
+    return NextResponse.redirect(dest);
   }
 
-  // Local: allow path-based portals without rewrite
-  void MAIN_ORIGIN;
   return NextResponse.next();
 }
 

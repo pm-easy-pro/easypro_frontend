@@ -64,6 +64,8 @@ import {
   getKhorooOptions,
   getProvince,
 } from "@/lib/mongolia-locations";
+import { getSums } from "@/lib/aimag-sums";
+import { listingPhoneChoices } from "@/components/profile/ContactPhonesEditor";
 import { useAuth } from "@/providers/AuthProvider";
 import type { FilterOptions, ListingOwnerType } from "@/types";
 import axios from "axios";
@@ -99,7 +101,7 @@ const STEPS = [
   { key: "type", title: "Төрөл", hint: "Зарна эсвэл түрээс", icon: CircleDollarSign },
   { key: "location", title: "Байршил", hint: "Хаяг, газрын зураг", icon: MapPin },
   { key: "details", title: "Дэлгэрэнгүй", hint: "Үнэ, өрөө, онцлог", icon: Layers },
-  { key: "media", title: "Зураг", hint: "Нүүр, gallery", icon: ImageIcon },
+  { key: "media", title: "Зураг", hint: "Дараалал, гарчиг", icon: ImageIcon },
   { key: "publish", title: "Нийтлэх", hint: "Шалгаад илгээх", icon: CheckCircle2 },
 ] as const;
 
@@ -570,6 +572,7 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
   const [messageApi, messageContextHolder] = message.useMessage();
   const [options, setOptions] = useState<FilterOptions | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [imagesUploading, setImagesUploading] = useState(false);
   const [step, setStep] = useState(0);
   const [ownerTypeOverride, setOwnerTypeOverride] = useState<ListingOwnerType | null>(null);
   const [visibilityScopes, setVisibilityScopes] = useState<string[]>(["public"]);
@@ -625,12 +628,15 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
   const parcelNumber = Form.useWatch("parcel_number", form);
   const landRightType = Form.useWatch("land_right_type", form);
   const landUseType = Form.useWatch("land_use_type", form);
+  const hasObject = Form.useWatch("has_object", form);
   const landContractStart = Form.useWatch("land_contract_start", form);
   const landContractEnd = Form.useWatch("land_contract_end", form);
 
   const isLand = listingKind === "land";
   const postPath = isLand ? "/post-land" : "/post-property";
   const isUB = province === "ulaanbaatar";
+  const sumOptions = getSums(province);
+  const phoneChoices = listingPhoneChoices(user || { phone: "" });
   const landNeedsContract = landRightNeedsContract(landRightType);
   const selectedDistrict = district ? getDistrict(district) : undefined;
   const mapCenter = useMemo(() => {
@@ -747,13 +753,9 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
 
   const stepFields: string[][] = [
     ["listing_type", "property_type"],
-    isLand
-      ? isUB
-        ? ["province", "district_local", "khoroo"]
-        : ["province", "sum_district", "bag_khoroo"]
-      : isUB
-        ? ["province", "district_local", "khoroo"]
-        : ["province"],
+    isUB
+      ? ["province", "district_local", "khoroo"]
+      : ["province", "sum_district"],
     isLand
       ? ["price", "area_m2", "land_right_type", "land_use_type"]
       : ["price", "area_m2", "room_count"],
@@ -766,6 +768,10 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
       const fields = stepFields[step];
       if (fields.length) {
         await form.validateFields(fields);
+      }
+      if (imagesUploading) {
+        messageApi.warning("Зураг хуулж дуустал хүлээнэ үү");
+        return;
       }
       if (step === 1 && !mapPos) {
         messageApi.warning("Газрын зураг дээр байршлаа тэмдэглэнэ үү");
@@ -784,6 +790,10 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
   };
 
   const onFinish = async (rawValues?: Record<string, unknown>) => {
+    if (imagesUploading) {
+      messageApi.warning("Зураг хуулж дуустал хүлээнэ үү");
+      return;
+    }
     if (!mapPos) {
       messageApi.warning("Газрын зураг дээр байршлаа тэмдэглэнэ үү");
       setStep(1);
@@ -802,20 +812,15 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
         ? getDistrict(String(values.district_local))
         : undefined;
 
+      const sumLabel = !isUB ? String(values.sum_district || "") : "";
       const official_address = buildOfficialAddress({
         provinceLabel: provinceMeta?.label || "Улаанбаатар",
-        districtLabel: isUB
-          ? districtMeta?.label
-          : isLand
-            ? values.sum_district
-              ? String(values.sum_district)
-              : undefined
-            : districtMeta?.label,
+        districtLabel: isUB ? districtMeta?.label : sumLabel || undefined,
         khoroo: isUB
           ? values.khoroo
             ? String(values.khoroo)
             : undefined
-          : isLand && values.bag_khoroo
+          : values.bag_khoroo
             ? String(values.bag_khoroo)
             : undefined,
         isUB: isUB || undefined,
@@ -835,7 +840,6 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
 
       const contactLines = [
         values.contact_name ? `Холбоо барих: ${values.contact_name}` : null,
-        values.contact_phone ? `Утас: ${values.contact_phone}` : null,
         values.contact_email ? `Имэйл: ${values.contact_email}` : null,
       ].filter(Boolean);
       const description = [String(values.description || "").trim(), ...contactLines]
@@ -902,6 +906,8 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
               ? visibilityScopes
               : ["public"]
             : ["public"],
+        contact_phone: String(values.contact_phone || "").replace(/\D/g, ""),
+        has_object: isLand ? values.has_object === true || values.has_object === "true" : false,
       };
 
       if (isLand) {
@@ -958,16 +964,14 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
     provinceLabel: getProvince(province)?.label || "",
     districtLabel: isUB
       ? selectedDistrict?.label
-      : isLand
-        ? sumDistrict
-          ? String(sumDistrict)
-          : undefined
-        : selectedDistrict?.label,
+      : sumDistrict
+        ? String(sumDistrict)
+        : undefined,
     khoroo: isUB
       ? khoroo
         ? String(khoroo)
         : undefined
-      : isLand && bagKhoroo
+      : bagKhoroo
         ? String(bagKhoroo)
         : undefined,
     isUB: isUB || undefined,
@@ -1274,6 +1278,7 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                 furnished: false,
                 images: [],
                 land_right_type: isLand ? "ownership" : undefined,
+                has_object: false,
               }}
               className="overflow-hidden rounded-[28px] border border-white/80 bg-white/95 shadow-[0_18px_50px_rgba(15,23,42,0.08)] backdrop-blur [&_.ant-form-item]:mb-4 [&_.ant-form-item-label]:pb-1.5 [&_.ant-form-item-label_label]:font-medium [&_.ant-form-item-extra]:mt-1 [&_.ant-form-item-explain]:mt-1"
             >
@@ -1348,9 +1353,9 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                           icon={MapPin}
                           title="Байршил"
                           description={
-                            isLand
-                              ? "Аймаг/хот, сум/дүүрэг, баг/хороо сонгоод газрын зураг дээр тэмдэглэнэ үү"
-                              : "Аймаг/хот, дүүрэг, хороо сонгоод газрын зураг дээр тэмдэглэнэ үү"
+                            isUB
+                              ? "Аймаг/хот, дүүрэг, хороо сонгоод газрын зураг дээр тэмдэглэнэ үү"
+                              : "Аймаг, сум/дүүрэг сонгоод газрын зураг дээр тэмдэглэнэ үү. Баг/хороо сонголттой."
                           }
                         />
 
@@ -1424,24 +1429,30 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                                 />
                               </Form.Item>
                             </div>
-                          ) : isLand ? (
+                          ) : (
                             <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
                               <Form.Item
                                 name="sum_district"
                                 label="Сум / дүүрэг"
-                                rules={[{ required: true, message: "Сум/дүүрэг оруулна уу" }]}
+                                rules={[{ required: true, message: "Сум/дүүрэг сонгоно уу" }]}
                               >
-                                <Input size="large" placeholder="Сонгох / бичих" />
+                                <Select
+                                  size="large"
+                                  showSearch
+                                  optionFilterProp="label"
+                                  placeholder="Сонгох"
+                                  options={sumOptions}
+                                  onChange={() => {
+                                    const center = getProvince(province)?.center;
+                                    if (center) setMapPos({ ...center });
+                                  }}
+                                />
                               </Form.Item>
-                              <Form.Item
-                                name="bag_khoroo"
-                                label="Баг / хороо"
-                                rules={[{ required: true, message: "Баг/хороо оруулна уу" }]}
-                              >
-                                <Input size="large" placeholder="Сонгох / бичих" />
+                              <Form.Item name="bag_khoroo" label="Баг / хороо">
+                                <Input size="large" placeholder="Сонголттой" />
                               </Form.Item>
                             </div>
-                          ) : null}
+                          )}
 
                           <Form.Item
                             name="address_detail"
@@ -1711,6 +1722,27 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                                 })}
                               </div>
                             </FieldSection>
+
+                            <FieldSection title="Объект">
+                              <div className="grid grid-cols-2 gap-2.5">
+                                <SelectCard
+                                  compact
+                                  active={hasObject !== true}
+                                  onClick={() => form.setFieldValue("has_object", false)}
+                                  icon={Trees}
+                                  title="Объектгүй"
+                                  subtitle="Зөвхөн газар"
+                                />
+                                <SelectCard
+                                  compact
+                                  active={hasObject === true}
+                                  onClick={() => form.setFieldValue("has_object", true)}
+                                  icon={Home}
+                                  title="Объекттэй"
+                                  subtitle="Газар дээр барилгатай"
+                                />
+                              </div>
+                            </FieldSection>
                           </>
                         ) : (
                           <>
@@ -1862,7 +1894,7 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                         <StepHeader
                           icon={ImageIcon}
                           title="Гарчиг, тайлбар, зураг"
-                          description="Нүүр зураг, gallery, гарчиг, тайлбар — зарын нүүрийг бэлдэнэ"
+                          description="Эхний зураг нүүр зураг болно. Зургийг чирж дарааллыг нь солино."
                         />
 
                         <Form.Item
@@ -1930,10 +1962,10 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                         <Form.Item
                           name="images"
                           label="Зураг"
-                          extra="Нүүр зураг болон gallery зураг оруулна уу"
+                          extra="Эхний зураг жагсаалтад харагдана. Дарааллыг чирж солино."
                           className="mb-5!"
                         >
-                          <PropertyImageUploader />
+                          <PropertyImageUploader onBusyChange={setImagesUploading} />
                         </Form.Item>
 
                         <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4 sm:p-5">
@@ -1945,8 +1977,20 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                             <Form.Item name="contact_name" label="Нэр" className="mb-4!">
                               <Input size="large" placeholder="Таны нэр" />
                             </Form.Item>
-                            <Form.Item name="contact_phone" label="Утас" className="mb-4!">
-                              <Input size="large" placeholder="9911-2233" />
+                            <Form.Item
+                              name="contact_phone"
+                              label="Зар дээрх утас"
+                              className="mb-4!"
+                              extra="Өөрийн дугааруудаас сонгоно"
+                            >
+                              {phoneChoices.length ? (
+                                <Select
+                                  size="large"
+                                  options={phoneChoices.map((p) => ({ value: p, label: p }))}
+                                />
+                              ) : (
+                                <Input size="large" placeholder="99112233" />
+                              )}
                             </Form.Item>
                           </div>
                           <Form.Item name="contact_email" label="Имэйл" className="mb-0!">
