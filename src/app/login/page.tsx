@@ -450,7 +450,7 @@ function LoginPageContent() {
                   : "text-slate-500 hover:text-slate-800"
               }`}
             >
-              Хэрэглэгч · OTP
+              Хэрэглэгч
             </button>
             <button
               type="button"
@@ -461,7 +461,7 @@ function LoginPageContent() {
                   : "text-slate-500 hover:text-slate-800"
               }`}
             >
-              Агент · PIN
+              Агент
             </button>
           </div>
 
