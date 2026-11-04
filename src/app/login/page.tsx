@@ -14,16 +14,25 @@ import {
   KeyRound,
   Phone,
   Search,
+  Smartphone,
   Sparkles,
   Users,
 } from "lucide-react";
 
 import { EasyProLogoMark } from "@/components/layout/EasyProLogoMark";
 import { SiteIntroText } from "@/components/layout/SiteIntroText";
-import { sendOtp } from "@/lib/api";
+import {
+  agentPinResetSendOtp,
+  agentPinSetupSendOtp,
+  agentPinStatus,
+  sendOtp,
+} from "@/lib/api";
 import { getPostAuthPath, getProfileSetupPath } from "@/lib/auth-routes";
 import { getCompanyPortalUrl } from "@/lib/portals";
 import { useAuth } from "@/providers/AuthProvider";
+
+type Audience = "user" | "agent";
+type AgentMode = "login" | "setup" | "reset";
 
 function HeroBackdrop() {
   return (
@@ -44,8 +53,8 @@ function HeroBackdrop() {
   );
 }
 
-function digitsOnly(value: string) {
-  return value.replace(/\D/g, "").slice(0, 8);
+function digitsOnly(value: string, max = 8) {
+  return value.replace(/\D/g, "").slice(0, max);
 }
 
 export default function LoginPage() {
@@ -57,23 +66,40 @@ export default function LoginPage() {
 }
 
 function LoginPageContent() {
-  const { loginWithOtp, user, loading } = useAuth();
+  const {
+    loginWithOtp,
+    loginWithAgentPin,
+    setupAgentPin,
+    resetAgentPin,
+    user,
+    loading,
+  } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const invite = searchParams.get("invite");
+  const modeParam = searchParams.get("mode");
   const nextPath =
     searchParams.get("next") ||
     (invite ? getProfileSetupPath(invite) : "/");
 
+  const [audience, setAudience] = useState<Audience>(
+    modeParam === "agent" ? "agent" : "user",
+  );
   const [step, setStep] = useState<"phone" | "otp">("phone");
+  const [agentMode, setAgentMode] = useState<AgentMode>("login");
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
+  const [displayName, setDisplayName] = useState("");
   const [sending, setSending] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [debugCode, setDebugCode] = useState<string | null>(null);
   const [form] = Form.useForm();
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
+
+  useEffect(() => {
+    if (modeParam === "agent") setAudience("agent");
+  }, [modeParam]);
 
   useEffect(() => {
     if (!cooldown) return;
@@ -96,6 +122,16 @@ function LoginPageContent() {
     }
   }, [loading, user, router, nextPath, invite]);
 
+  const switchAudience = (next: Audience) => {
+    setAudience(next);
+    setStep("phone");
+    setAgentMode("login");
+    setCode("");
+    setDebugCode(null);
+    setDisplayName("");
+    form.resetFields(["code", "pin", "pin_confirm"]);
+  };
+
   const handleSend = async (phoneValue?: string) => {
     const p = digitsOnly(phoneValue ?? phone);
     if (p.length !== 8) {
@@ -117,8 +153,9 @@ function LoginPageContent() {
     } catch (err: unknown) {
       const data =
         err && typeof err === "object" && "response" in err
-          ? (err as { response?: { data?: { detail?: string; phone?: string; retry_after?: number } } })
-              .response?.data
+          ? (err as {
+              response?: { data?: { detail?: string; phone?: string; retry_after?: number } };
+            }).response?.data
           : undefined;
       if (data?.retry_after) setCooldown(data.retry_after);
       message.error(data?.detail || data?.phone || "SMS илгээхэд алдаа гарлаа");
@@ -178,9 +215,155 @@ function LoginPageContent() {
     }
   };
 
+  const resolvePhone = (raw?: string) =>
+    digitsOnly(raw ?? phone ?? form.getFieldValue("phone") ?? "");
+
+  const startSetup = async (p: string) => {
+    const sent = await agentPinSetupSendOtp(p);
+    setDebugCode(sent.debug_code || null);
+    setCooldown(60);
+    form.resetFields(["code", "pin", "pin_confirm"]);
+    setAgentMode("setup");
+    message.success(sent.message);
+  };
+
+  const startReset = async () => {
+    const phoneValue = resolvePhone();
+    if (phoneValue.length !== 8) {
+      message.error("Эхлээд утасны дугаар оруулна уу");
+      return;
+    }
+    setVerifying(true);
+    try {
+      const status = await agentPinStatus(phoneValue);
+      setPhone(status.phone);
+      setDisplayName(status.display_name || "");
+      form.setFieldsValue({ phone: status.phone });
+      if (status.needs_setup) {
+        await startSetup(status.phone);
+        return;
+      }
+      const sent = await agentPinResetSendOtp(status.phone);
+      setDebugCode(sent.debug_code || null);
+      setCooldown(60);
+      form.resetFields(["code", "pin", "pin_confirm"]);
+      setAgentMode("reset");
+      message.success(sent.message);
+    } catch (err: unknown) {
+      const detail =
+        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+        "SMS илгээхэд алдаа";
+      message.error(detail);
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const resendAgentOtp = async () => {
+    if (cooldown > 0 || !phone) return;
+    setSending(true);
+    try {
+      const sent =
+        agentMode === "setup"
+          ? await agentPinSetupSendOtp(phone)
+          : await agentPinResetSendOtp(phone);
+      setDebugCode(sent.debug_code || null);
+      setCooldown(60);
+      message.success(sent.message);
+    } catch (err: unknown) {
+      const data = (
+        err as { response?: { data?: { detail?: string; retry_after?: number } } }
+      )?.response?.data;
+      if (data?.retry_after) setCooldown(data.retry_after);
+      message.error(data?.detail || "Дахин илгээхэд алдаа");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const onAgentLogin = async (values: { phone: string; pin: string }) => {
+    const phoneValue = resolvePhone(values.phone);
+    setVerifying(true);
+    try {
+      const status = await agentPinStatus(phoneValue);
+      setPhone(status.phone);
+      setDisplayName(status.display_name || "");
+      if (status.needs_setup) {
+        message.info("PIN тохируулаагүй байна. SMS-ээр тохируулна уу.");
+        await startSetup(status.phone);
+        return;
+      }
+      await loginWithAgentPin(status.phone, values.pin);
+      message.success("Амжилттай нэвтэрлээ");
+      router.push("/portal/agent");
+    } catch (err: unknown) {
+      const detail =
+        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+        "Нэвтрэх мэдээлэл буруу байна";
+      message.error(detail);
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const onAgentSetupOrReset = async (values: {
+    code: string;
+    pin: string;
+    pin_confirm: string;
+  }) => {
+    setVerifying(true);
+    try {
+      if (agentMode === "setup") {
+        await setupAgentPin({
+          phone,
+          code: values.code,
+          pin: values.pin,
+          pin_confirm: values.pin_confirm,
+        });
+        message.success("PIN тохируулагдаж, нэвтэрлээ");
+      } else {
+        await resetAgentPin({
+          phone,
+          code: values.code,
+          pin: values.pin,
+          pin_confirm: values.pin_confirm,
+        });
+        message.success("PIN шинэчлэгдэж, нэвтэрлээ");
+      }
+      router.push("/portal/agent");
+    } catch (err: unknown) {
+      const detail =
+        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+        "Алдаа гарлаа";
+      message.error(detail);
+    } finally {
+      setVerifying(false);
+    }
+  };
+
   if (!loading && user) {
     return null;
   }
+
+  const title =
+    audience === "agent"
+      ? agentMode === "setup"
+        ? "PIN тохируулах"
+        : agentMode === "reset"
+          ? "PIN сэргээх"
+          : "Агент нэвтрэх"
+      : step === "otp"
+        ? "Код оруулах"
+        : "Нэвтрэх / Бүртгүүлэх";
+
+  const subtitle =
+    audience === "agent"
+      ? agentMode === "login"
+        ? "Утасны дугаар болон 6 оронтой PIN код"
+        : `${phone} руу илгээсэн SMS кодоор шинэ PIN тохируулна`
+      : step === "phone"
+        ? "Утасны дугаараа оруулна уу"
+        : `${phone} дугаар руу илгээсэн 6 оронтой код`;
 
   return (
     <div className="grid min-h-dvh w-full lg:grid-cols-2">
@@ -235,9 +418,9 @@ function LoginPageContent() {
               title: "Ил тод мэдээлэл",
               text: "Баталгаажсан профайл, ойролцоох байршил, шууд холбоо барих",
             },
-          ].map(({ icon: Icon, title, text }, i) => (
+          ].map(({ icon: Icon, title: cardTitle, text }, i) => (
             <motion.div
-              key={title}
+              key={cardTitle}
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.15 + i * 0.06 }}
@@ -247,7 +430,7 @@ function LoginPageContent() {
                 <Icon className="h-5 w-5 text-white" />
               </span>
               <span className="min-w-0">
-                <span className="block text-sm font-semibold text-white">{title}</span>
+                <span className="block text-sm font-semibold text-white">{cardTitle}</span>
                 <span className="mt-0.5 block text-xs leading-snug text-white/75">{text}</span>
               </span>
             </motion.div>
@@ -257,23 +440,160 @@ function LoginPageContent() {
 
       <section className="flex min-h-[64vh] flex-col justify-center bg-white px-6 py-10 sm:px-12 lg:min-h-dvh lg:px-14">
         <div className="mx-auto w-full max-w-[420px]">
-          <div className="mb-8">
-            <h2 className="text-3xl font-bold tracking-tight text-slate-900">
-              {step === "phone" ? "Нэвтрэх / Бүртгүүлэх" : "Код оруулах"}
-            </h2>
-            <p className="mt-2 text-slate-500">
-              {step === "phone"
-                ? "Утасны дугаараа оруулна уу"
-                : `${phone} дугаар руу илгээсэн 6 оронтой код`}
-            </p>
+          <div className="mb-6 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+            <button
+              type="button"
+              onClick={() => switchAudience("user")}
+              className={`rounded-lg px-3 py-2.5 text-sm font-semibold transition ${
+                audience === "user"
+                  ? "bg-white text-[#183E95] shadow-sm"
+                  : "text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              Хэрэглэгч · OTP
+            </button>
+            <button
+              type="button"
+              onClick={() => switchAudience("agent")}
+              className={`rounded-lg px-3 py-2.5 text-sm font-semibold transition ${
+                audience === "agent"
+                  ? "bg-white text-[#183E95] shadow-sm"
+                  : "text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              Агент · PIN
+            </button>
           </div>
 
-          {step === "phone" ? (
+          <div className="mb-8">
+            <h2 className="text-3xl font-bold tracking-tight text-slate-900">{title}</h2>
+            <p className="mt-2 text-slate-500">{subtitle}</p>
+            {displayName && audience === "agent" && agentMode === "login" ? (
+              <p className="mt-1 text-sm font-medium text-slate-700">{displayName}</p>
+            ) : null}
+          </div>
+
+          {audience === "user" ? (
+            step === "phone" ? (
+              <Form
+                form={form}
+                layout="vertical"
+                requiredMark={false}
+                onFinish={(v) => handleSend(v.phone)}
+                initialValues={{ phone }}
+              >
+                <Form.Item
+                  name="phone"
+                  label={<span className="font-medium text-slate-700">Утасны дугаар</span>}
+                  rules={[
+                    { required: true, message: "Утас оруулна уу" },
+                    { pattern: /^\d{8}$/, message: "Яг 8 оронтой тоо оруулна уу" },
+                  ]}
+                  getValueFromEvent={(e) => digitsOnly(e.target.value)}
+                >
+                  <Input
+                    size="large"
+                    prefix={<Phone className="h-4 w-4 text-slate-400" />}
+                    placeholder="99112233"
+                    inputMode="numeric"
+                    maxLength={8}
+                    className="!rounded-xl !border-slate-200 !py-2.5 !font-mono !text-lg !tracking-wider"
+                    autoComplete="tel"
+                    onChange={(e) => setPhone(digitsOnly(e.target.value))}
+                  />
+                </Form.Item>
+                <Button
+                  type="primary"
+                  htmlType="submit"
+                  block
+                  size="large"
+                  loading={sending}
+                  className="!mt-2 !h-12 !rounded-xl !text-base !font-semibold !shadow-lg"
+                  icon={<ArrowRight className="h-4 w-4" />}
+                  iconPosition="end"
+                >
+                  Код авах
+                </Button>
+              </Form>
+            ) : (
+              <div>
+                <div className="mb-6 flex justify-center gap-2">
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <input
+                      key={i}
+                      ref={(el) => {
+                        otpRefs.current[i] = el;
+                      }}
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={1}
+                      value={code[i] || ""}
+                      onChange={(e) => onOtpDigit(i, e.target.value)}
+                      onKeyDown={(e) => onOtpKeyDown(i, e)}
+                      onPaste={(e) => {
+                        e.preventDefault();
+                        const pasted = e.clipboardData
+                          .getData("text")
+                          .replace(/\D/g, "")
+                          .slice(0, 6);
+                        if (!pasted) return;
+                        setCode(pasted);
+                        if (pasted.length === 6) void handleVerify(pasted);
+                      }}
+                      className="h-14 w-11 rounded-xl border border-slate-200 bg-white text-center font-mono text-xl font-bold text-slate-900 outline-none transition focus:border-[#183E95] focus:ring-2 focus:ring-[#183E95]/20 sm:w-12"
+                      autoFocus={i === 0}
+                    />
+                  ))}
+                </div>
+
+                {debugCode ? (
+                  <p className="mb-4 rounded-xl bg-amber-50 px-3 py-2 text-center text-xs text-amber-800">
+                    Debug код: <span className="font-mono font-bold">{debugCode}</span>
+                  </p>
+                ) : null}
+
+                <Button
+                  type="primary"
+                  block
+                  size="large"
+                  loading={verifying}
+                  onClick={() => handleVerify()}
+                  className="!h-12 !rounded-xl !text-base !font-semibold !shadow-lg"
+                >
+                  Баталгаажуулах
+                </Button>
+
+                <div className="mt-5 flex items-center justify-between text-sm">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStep("phone");
+                      setCode("");
+                      setDebugCode(null);
+                    }}
+                    className="inline-flex items-center gap-1 font-medium text-slate-500 hover:text-[#183E95]"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                    Дугаар солих
+                  </button>
+                  <button
+                    type="button"
+                    disabled={cooldown > 0 || sending}
+                    onClick={() => handleSend(phone)}
+                    className="font-semibold text-[#183E95] disabled:text-slate-300"
+                  >
+                    {cooldown > 0 ? `Дахин илгээх (${cooldown}с)` : "Дахин илгээх"}
+                  </button>
+                </div>
+              </div>
+            )
+          ) : agentMode === "login" ? (
             <Form
               form={form}
               layout="vertical"
               requiredMark={false}
-              onFinish={(v) => handleSend(v.phone)}
+              size="large"
+              onFinish={onAgentLogin}
               initialValues={{ phone }}
             >
               <Form.Item
@@ -281,10 +601,7 @@ function LoginPageContent() {
                 label={<span className="font-medium text-slate-700">Утасны дугаар</span>}
                 rules={[
                   { required: true, message: "Утас оруулна уу" },
-                  {
-                    pattern: /^\d{8}$/,
-                    message: "Яг 8 оронтой тоо оруулна уу",
-                  },
+                  { pattern: /^\d{8}$/, message: "Яг 8 оронтой тоо" },
                 ]}
                 getValueFromEvent={(e) => digitsOnly(e.target.value)}
               >
@@ -294,8 +611,28 @@ function LoginPageContent() {
                   placeholder="99112233"
                   inputMode="numeric"
                   maxLength={8}
-                  className="!rounded-xl !border-slate-200 !py-2.5 !font-mono !text-lg !tracking-wider"
+                  className="!rounded-xl !border-slate-200 !font-mono !tracking-wider"
                   autoComplete="tel"
+                  onChange={(e) => setPhone(digitsOnly(e.target.value))}
+                />
+              </Form.Item>
+              <Form.Item
+                name="pin"
+                label={<span className="font-medium text-slate-700">PIN код</span>}
+                rules={[
+                  { required: true, message: "PIN оруулна уу" },
+                  { pattern: /^\d{6}$/, message: "6 оронтой тоо" },
+                ]}
+                getValueFromEvent={(e) => digitsOnly(e.target.value, 6)}
+              >
+                <Input.Password
+                  size="large"
+                  prefix={<KeyRound className="h-4 w-4 text-slate-400" />}
+                  placeholder="••••••"
+                  maxLength={6}
+                  inputMode="numeric"
+                  className="!rounded-xl !border-slate-200 !font-mono !tracking-widest"
+                  autoComplete="current-password"
                 />
               </Form.Item>
               <Button
@@ -303,82 +640,131 @@ function LoginPageContent() {
                 htmlType="submit"
                 block
                 size="large"
-                loading={sending}
-                className="!mt-2 !h-12 !rounded-xl !text-base !font-semibold !shadow-lg"
+                loading={verifying}
+                className="!mt-1 !h-12 !rounded-xl !text-base !font-semibold !shadow-lg"
                 icon={<ArrowRight className="h-4 w-4" />}
                 iconPosition="end"
               >
-                Код авах
+                Нэвтрэх
               </Button>
+              <div className="mt-5 text-center">
+                <button
+                  type="button"
+                  disabled={verifying}
+                  onClick={() => void startReset()}
+                  className="text-sm font-medium text-[#183E95] hover:underline disabled:opacity-60"
+                >
+                  PIN мартсан уу? SMS-ээр сэргээх
+                </button>
+              </div>
             </Form>
           ) : (
-            <div>
-              <div className="mb-6 flex justify-center gap-2">
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <input
-                    key={i}
-                    ref={(el) => {
-                      otpRefs.current[i] = el;
-                    }}
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={1}
-                    value={code[i] || ""}
-                    onChange={(e) => onOtpDigit(i, e.target.value)}
-                    onKeyDown={(e) => onOtpKeyDown(i, e)}
-                    onPaste={(e) => {
-                      e.preventDefault();
-                      const pasted = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
-                      if (!pasted) return;
-                      setCode(pasted);
-                      if (pasted.length === 6) void handleVerify(pasted);
-                    }}
-                    className="h-14 w-11 rounded-xl border border-slate-200 bg-white text-center font-mono text-xl font-bold text-slate-900 outline-none transition focus:border-[#183E95] focus:ring-2 focus:ring-[#183E95]/20 sm:w-12"
-                    autoFocus={i === 0}
-                  />
-                ))}
-              </div>
-
+            <Form
+              form={form}
+              layout="vertical"
+              requiredMark={false}
+              size="large"
+              onFinish={onAgentSetupOrReset}
+            >
               {debugCode ? (
                 <p className="mb-4 rounded-xl bg-amber-50 px-3 py-2 text-center text-xs text-amber-800">
                   Debug код: <span className="font-mono font-bold">{debugCode}</span>
                 </p>
               ) : null}
-
+              <Form.Item
+                name="code"
+                label={<span className="font-medium text-slate-700">SMS код</span>}
+                rules={[
+                  { required: true, message: "Код оруулна уу" },
+                  { pattern: /^\d{6}$/, message: "6 оронтой тоо" },
+                ]}
+                getValueFromEvent={(e) => digitsOnly(e.target.value, 6)}
+              >
+                <Input
+                  size="large"
+                  prefix={<Smartphone className="h-4 w-4 text-slate-400" />}
+                  placeholder="000000"
+                  maxLength={6}
+                  inputMode="numeric"
+                  className="!rounded-xl !border-slate-200 !font-mono !tracking-widest"
+                />
+              </Form.Item>
+              <Form.Item
+                name="pin"
+                label={<span className="font-medium text-slate-700">Шинэ PIN</span>}
+                rules={[
+                  { required: true, message: "PIN оруулна уу" },
+                  { pattern: /^\d{6}$/, message: "6 оронтой тоо" },
+                ]}
+                getValueFromEvent={(e) => digitsOnly(e.target.value, 6)}
+              >
+                <Input.Password
+                  size="large"
+                  prefix={<KeyRound className="h-4 w-4 text-slate-400" />}
+                  maxLength={6}
+                  inputMode="numeric"
+                  placeholder="••••••"
+                  className="!rounded-xl !border-slate-200 !font-mono !tracking-widest"
+                />
+              </Form.Item>
+              <Form.Item
+                name="pin_confirm"
+                label={<span className="font-medium text-slate-700">PIN дахин</span>}
+                dependencies={["pin"]}
+                rules={[
+                  { required: true, message: "Дахин оруулна уу" },
+                  ({ getFieldValue }) => ({
+                    validator(_, value) {
+                      if (!value || getFieldValue("pin") === value) {
+                        return Promise.resolve();
+                      }
+                      return Promise.reject(new Error("PIN таарахгүй байна"));
+                    },
+                  }),
+                ]}
+                getValueFromEvent={(e) => digitsOnly(e.target.value, 6)}
+              >
+                <Input.Password
+                  size="large"
+                  maxLength={6}
+                  inputMode="numeric"
+                  placeholder="••••••"
+                  className="!rounded-xl !border-slate-200 !font-mono !tracking-widest"
+                />
+              </Form.Item>
               <Button
                 type="primary"
+                htmlType="submit"
                 block
                 size="large"
                 loading={verifying}
-                onClick={() => handleVerify()}
                 className="!h-12 !rounded-xl !text-base !font-semibold !shadow-lg"
               >
-                Баталгаажуулах
+                {agentMode === "setup" ? "PIN тохируулах" : "PIN шинэчлэх"}
               </Button>
-
               <div className="mt-5 flex items-center justify-between text-sm">
                 <button
                   type="button"
                   onClick={() => {
-                    setStep("phone");
-                    setCode("");
+                    setAgentMode("login");
                     setDebugCode(null);
+                    form.resetFields(["code", "pin", "pin_confirm"]);
                   }}
                   className="inline-flex items-center gap-1 font-medium text-slate-500 hover:text-[#183E95]"
                 >
                   <ArrowLeft className="h-4 w-4" />
-                  Дугаар солих
+                  Буцах
                 </button>
                 <button
                   type="button"
                   disabled={cooldown > 0 || sending}
-                  onClick={() => handleSend(phone)}
+                  onClick={() => void resendAgentOtp()}
                   className="font-semibold text-[#183E95] disabled:text-slate-300"
                 >
-                  {cooldown > 0 ? `Дахин илгээх (${cooldown}с)` : "Дахин илгээх"}
+                  {cooldown > 0 ? `Дахин (${cooldown}с)` : "Дахин илгээх"}
                 </button>
               </div>
-            </div>
+            </Form>
           )}
 
           <p className="mt-8 text-center">
@@ -387,26 +773,19 @@ function LoginPageContent() {
             </Link>
           </p>
 
-          <div className="mt-6 grid grid-cols-2 gap-3">
-            <Link
-              href="/portal/agent/login"
-              className="group flex flex-col items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-4 text-center transition hover:border-[#183E95]/40 hover:bg-[#183E95]/5 hover:shadow-sm"
-            >
-              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#183E95]/10 text-[#183E95] transition group-hover:bg-[#183E95] group-hover:text-white">
-                <KeyRound className="h-5 w-5" />
-              </span>
-              <span className="text-sm font-semibold text-slate-900">Агентаар нэвтрэх</span>
-            </Link>
-            <a
-              href={getCompanyPortalUrl("/login")}
-              className="group flex flex-col items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-4 text-center transition hover:border-[#183E95]/40 hover:bg-[#183E95]/5 hover:shadow-sm"
-            >
-              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#183E95]/10 text-[#183E95] transition group-hover:bg-[#183E95] group-hover:text-white">
-                <Building2 className="h-5 w-5" />
-              </span>
-              <span className="text-sm font-semibold text-slate-900">Компаниар нэвтрэх</span>
-            </a>
-          </div>
+          <a
+            href={getCompanyPortalUrl("/login")}
+            className="mt-6 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3.5 transition hover:border-[#183E95]/40 hover:bg-[#183E95]/5"
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#183E95]/10 text-[#183E95]">
+              <Building2 className="h-5 w-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-slate-900">Компаниар нэвтрэх</span>
+              <span className="block text-xs text-slate-500">Нэвтрэх нэр, нууц үгээр</span>
+            </span>
+            <ArrowRight className="h-4 w-4 text-slate-400" />
+          </a>
         </div>
       </section>
     </div>

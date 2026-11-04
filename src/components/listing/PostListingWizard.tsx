@@ -547,6 +547,39 @@ function FieldSection({
   );
 }
 
+function PhoneChoiceSwitch({
+  value,
+  onChange,
+  options,
+}: {
+  value?: string;
+  onChange?: (next: string) => void;
+  options: string[];
+}) {
+  const current = String(value || "").replace(/\D/g, "");
+  return (
+    <div className="flex flex-wrap gap-2">
+      {options.map((p) => {
+        const active = current === p;
+        return (
+          <button
+            key={p}
+            type="button"
+            onClick={() => onChange?.(p)}
+            className={`rounded-xl border px-3.5 py-2.5 font-mono text-sm font-semibold transition ${
+              active
+                ? "border-brand bg-brand text-white shadow-sm"
+                : "border-slate-200 bg-white text-slate-700 hover:border-brand/40"
+            }`}
+          >
+            {p}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function LoadingSkeleton() {
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-[#f4f6f9]">
@@ -1981,13 +2014,16 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                               name="contact_phone"
                               label="Зар дээрх утас"
                               className="mb-4!"
-                              extra="Өөрийн дугааруудаас сонгоно"
+                              extra={
+                                phoneChoices.length > 1
+                                  ? "Дугаар дарж солино. Нэмэлт дугаараа профайл дээрээ оруулна."
+                                  : phoneChoices.length === 1
+                                    ? "Профайл дээр нэмэлт дугаар оруулбал эндээс солино."
+                                    : undefined
+                              }
                             >
-                              {phoneChoices.length ? (
-                                <Select
-                                  size="large"
-                                  options={phoneChoices.map((p) => ({ value: p, label: p }))}
-                                />
+                              {phoneChoices.length > 0 ? (
+                                <PhoneChoiceSwitch options={phoneChoices} />
                               ) : (
                                 <Input size="large" placeholder="99112233" />
                               )}
