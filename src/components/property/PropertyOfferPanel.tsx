@@ -16,9 +16,11 @@ export function PropertyOfferPanel({ property, children }: PropertyOfferPanelPro
         <p className="mt-1 text-3xl font-bold tracking-tight text-[#183E95]">
           {formatPrice(property.price, property.listing_type)}
         </p>
-        {property.listing_type === "sell" && Number(property.price) >= 1_000_000 && (
+        {property.price_negotiable ? (
+          <p className="mt-1 text-sm font-medium text-slate-500">Тохиролцоно</p>
+        ) : property.listing_type === "sell" && Number(property.price) >= 1_000_000 ? (
           <p className="mt-1 text-sm text-slate-500">{formatPriceShort(property.price)}</p>
-        )}
+        ) : null}
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
           <span className="inline-flex items-center gap-1">
             <Eye className="h-3.5 w-3.5" />

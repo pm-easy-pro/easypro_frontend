@@ -42,6 +42,7 @@ import {
 } from "antd";
 
 import { PropertyImageUploader } from "@/components/property/PropertyImageUploader";
+import { PropertyVideoUploader } from "@/components/property/PropertyVideoUploader";
 import {
   GeocodeStatusHint,
   LocationPicker,
@@ -52,8 +53,13 @@ import { createProperty, fetchFilterOptions } from "@/lib/api";
 import {
   LAND_RIGHT_OPTIONS,
   LAND_USE_OPTIONS,
+  OBJECT_CONSTRUCTION_OPTIONS,
+  OBJECT_ELECTRICITY_OPTIONS,
+  OBJECT_HEATING_OPTIONS,
+  OBJECT_WATER_OPTIONS,
   getLandRightLabel,
   getLandUseLabel,
+  isTruthyFlag,
   landRightNeedsContract,
 } from "@/lib/land-options";
 import {
@@ -104,7 +110,7 @@ const STEPS = [
   { key: "type", title: "Төрөл", hint: "Зарна эсвэл түрээс", icon: CircleDollarSign },
   { key: "location", title: "Байршил", hint: "Хаяг, газрын зураг", icon: MapPin },
   { key: "details", title: "Дэлгэрэнгүй", hint: "Үнэ, өрөө, онцлог", icon: Layers },
-  { key: "media", title: "Зураг", hint: "Дараалал, гарчиг", icon: ImageIcon },
+  { key: "media", title: "Медиа", hint: "Зураг, бичлэг", icon: ImageIcon },
   { key: "publish", title: "Нийтлэх", hint: "Шалгаад илгээх", icon: CheckCircle2 },
 ] as const;
 
@@ -242,18 +248,26 @@ function PriceInput({
   placeholder,
   suffixLabel = "/сар",
   showSuffix,
+  disabled,
 }: {
   value?: number | null;
   onChange?: (value: number | null) => void;
   placeholder?: string;
   suffixLabel?: string;
   showSuffix?: boolean;
+  disabled?: boolean;
 }) {
   const display = formatPriceDigits(value);
 
   return (
     <div>
-      <div className="flex items-stretch overflow-hidden rounded-2xl border-2 border-slate-200 bg-white transition focus-within:border-brand focus-within:shadow-[0_0_0_4px_rgba(24,62,149,0.1)]">
+      <div
+        className={`flex items-stretch overflow-hidden rounded-2xl border-2 bg-white transition ${
+          disabled
+            ? "border-slate-100 bg-slate-50 opacity-70"
+            : "border-slate-200 focus-within:border-brand focus-within:shadow-[0_0_0_4px_rgba(24,62,149,0.1)]"
+        }`}
+      >
         <span className="flex shrink-0 items-center border-r border-slate-100 bg-slate-50 px-4 text-base font-semibold text-slate-500 sm:px-5 sm:text-lg">
           ₮
         </span>
@@ -263,8 +277,9 @@ function PriceInput({
           autoComplete="off"
           value={display}
           placeholder={placeholder}
+          disabled={disabled}
           onChange={(e) => onChange?.(parsePriceDigits(e.target.value))}
-          className="min-w-0 flex-1 bg-transparent px-4 py-4 text-2xl font-bold tracking-tight text-slate-900 outline-none placeholder:font-medium placeholder:text-slate-300 sm:px-5 sm:py-5 sm:text-3xl"
+          className="min-w-0 flex-1 bg-transparent px-4 py-4 text-2xl font-bold tracking-tight text-slate-900 outline-none placeholder:font-medium placeholder:text-slate-300 disabled:cursor-not-allowed sm:px-5 sm:py-5 sm:text-3xl"
         />
         {showSuffix ? (
           <span className="flex shrink-0 items-center border-l border-slate-100 bg-slate-50 px-3 text-sm font-medium text-slate-500 sm:px-4">
@@ -272,7 +287,9 @@ function PriceInput({
           </span>
         ) : null}
       </div>
-      {humanizePrice(value) ? (
+      {disabled ? (
+        <p className="mt-2 text-sm font-medium text-brand">Үнэ тохиролцоно</p>
+      ) : humanizePrice(value) ? (
         <p className="mt-2 text-sm font-medium text-brand">{humanizePrice(value)}</p>
       ) : (
         <p className="mt-2 text-xs text-slate-400">
@@ -606,6 +623,8 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
   const [options, setOptions] = useState<FilterOptions | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [imagesUploading, setImagesUploading] = useState(false);
+  const [videosUploading, setVideosUploading] = useState(false);
+  const mediaUploading = imagesUploading || videosUploading;
   const [step, setStep] = useState(0);
   const [ownerTypeOverride, setOwnerTypeOverride] = useState<ListingOwnerType | null>(null);
   const [visibilityScopes, setVisibilityScopes] = useState<string[]>(["public"]);
@@ -635,6 +654,7 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
   const addressDetail = Form.useWatch("address_detail", form);
   const title = Form.useWatch("title", form);
   const price = Form.useWatch("price", form);
+  const priceNegotiable = Form.useWatch("price_negotiable", form);
   const areaM2 = Form.useWatch("area_m2", form);
   const roomCount = Form.useWatch("room_count", form);
   const floor = Form.useWatch("floor", form);
@@ -661,11 +681,13 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
   const parcelNumber = Form.useWatch("parcel_number", form);
   const landRightType = Form.useWatch("land_right_type", form);
   const landUseType = Form.useWatch("land_use_type", form);
-  const hasObject = Form.useWatch("has_object", form);
+  const hasObjectRaw = Form.useWatch("has_object", form);
+  const objectConstruction = Form.useWatch("object_construction", form);
   const landContractStart = Form.useWatch("land_contract_start", form);
   const landContractEnd = Form.useWatch("land_contract_end", form);
 
   const isLand = listingKind === "land";
+  const hasObject = isTruthyFlag(hasObjectRaw);
   const postPath = isLand ? "/post-land" : "/post-property";
   const isUB = province === "ulaanbaatar";
   const sumOptions = getSums(province);
@@ -811,12 +833,23 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
 
   const goNext = async () => {
     try {
-      const fields = stepFields[step];
+      const fields = [...stepFields[step]];
+      if (step === 2 && isLand && isTruthyFlag(form.getFieldValue("has_object"))) {
+        fields.push(
+          "object_area_m2",
+          "object_year_built",
+          "object_construction",
+          "object_floors",
+          "object_electricity",
+          "object_water",
+          "object_heating",
+        );
+      }
       if (fields.length) {
         await form.validateFields(fields);
       }
-      if (imagesUploading) {
-        messageApi.warning("Зураг хуулж дуустал хүлээнэ үү");
+      if (mediaUploading) {
+        messageApi.warning("Медиа хуулж дуустал хүлээнэ үү");
         return;
       }
       if (step === 1 && !mapPos) {
@@ -836,8 +869,8 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
   };
 
   const onFinish = async (rawValues?: Record<string, unknown>) => {
-    if (imagesUploading) {
-      messageApi.warning("Зураг хуулж дуустал хүлээнэ үү");
+    if (mediaUploading) {
+      messageApi.warning("Медиа хуулж дуустал хүлээнэ үү");
       return;
     }
     if (!mapPos) {
@@ -929,6 +962,7 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
         official_address,
         unofficial_addresses: unofficial,
         price: Number(values.price),
+        price_negotiable: isLand ? isTruthyFlag(values.price_negotiable) : false,
         area_m2: Number(values.area_m2),
         room_count: isLand ? 1 : optionalInt(values.room_count) ?? 1,
         floor: isLand ? null : optionalInt(values.floor),
@@ -953,12 +987,7 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
               : ["public"]
             : ["public"],
         contact_phone: String(values.contact_phone || "").replace(/\D/g, ""),
-        has_object: isLand
-          ? values.has_object === true ||
-            values.has_object === "true" ||
-            values.has_object === 1 ||
-            values.has_object === "1"
-          : false,
+        has_object: isLand ? isTruthyFlag(values.has_object) : false,
       };
 
       if (isLand) {
@@ -972,6 +1001,24 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
           payload.land_contract_start = null;
           payload.land_contract_end = null;
         }
+
+        if (isTruthyFlag(values.has_object)) {
+          payload.object_area_m2 = Number(values.object_area_m2);
+          payload.object_year_built = optionalInt(values.object_year_built);
+          payload.object_construction = values.object_construction || "";
+          payload.object_floors = optionalInt(values.object_floors);
+          payload.object_electricity = values.object_electricity || [];
+          payload.object_water = values.object_water || [];
+          payload.object_heating = values.object_heating || [];
+        } else {
+          payload.object_area_m2 = null;
+          payload.object_year_built = null;
+          payload.object_construction = "";
+          payload.object_floors = null;
+          payload.object_electricity = [];
+          payload.object_water = [];
+          payload.object_heating = [];
+        }
       }
 
       if (Array.isArray(values.images) && values.images.length) {
@@ -981,6 +1028,17 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
           .split(/[\n,]/)
           .map((s) => s.trim())
           .filter(Boolean);
+      }
+
+      if (Array.isArray(values.videos) && values.videos.length) {
+        payload.videos = values.videos.filter(Boolean);
+      } else if (typeof values.videos === "string" && values.videos.trim()) {
+        payload.videos = String(values.videos)
+          .split(/[\n,]/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+      } else {
+        payload.videos = [];
       }
 
       const created = await createProperty(payload);
@@ -1031,10 +1089,13 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
     detail: addressDetail,
   });
 
-  const priceLabel =
-    price != null && price !== "" && Number.isFinite(Number(price)) && Number(price) > 0
-      ? `${Number(price).toLocaleString("mn-MN")}₮${listingType === "rent" ? "/сар" : ""}`
-      : null;
+  const priceLabel = (() => {
+    if (price == null || price === "" || !Number.isFinite(Number(price)) || Number(price) <= 0) {
+      return null;
+    }
+    const base = `${Number(price).toLocaleString("mn-MN")}₮${listingType === "rent" ? "/сар" : ""}`;
+    return isLand && isTruthyFlag(priceNegotiable) ? `${base} · Тохиролцоно` : base;
+  })();
 
   const listingTypeLabel =
     listingType === "rent" ? "Түрээслүүлнэ" : listingType === "sell" ? "Зарна" : "—";
@@ -1335,8 +1396,13 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                 balcony: false,
                 furnished: false,
                 images: [],
+                videos: [],
                 land_right_type: isLand ? "ownership" : undefined,
                 has_object: false,
+                price_negotiable: false,
+                object_electricity: [],
+                object_water: [],
+                object_heating: [],
               }}
               className="overflow-hidden rounded-[28px] border border-white/80 bg-white/95 shadow-[0_18px_50px_rgba(15,23,42,0.08)] backdrop-blur [&_.ant-form-item]:mb-4 [&_.ant-form-item-label]:pb-1.5 [&_.ant-form-item-label_label]:font-medium [&_.ant-form-item-extra]:mt-1 [&_.ant-form-item-explain]:mt-1"
             >
@@ -1623,7 +1689,7 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                                 },
                               },
                             ]}
-                            className="mb-5!"
+                            className={isLand ? "mb-3!" : "mb-5!"}
                           >
                             <PriceInput
                               placeholder={
@@ -1633,6 +1699,15 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                               suffixLabel="/сар"
                             />
                           </Form.Item>
+                          {isLand ? (
+                            <Form.Item
+                              name="price_negotiable"
+                              valuePropName="checked"
+                              className="mb-5!"
+                            >
+                              <Checkbox>Тохиролцоно</Checkbox>
+                            </Form.Item>
+                          ) : null}
 
                           <div
                             className={`grid gap-x-4 ${
@@ -1797,6 +1872,186 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                                 <LandObjectChoice />
                               </Form.Item>
                             </FieldSection>
+
+                            {hasObject ? (
+                              <FieldSection title="Объектын мэдээлэл">
+                                <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
+                                  <Form.Item
+                                    name="object_area_m2"
+                                    label="Объектын хэмжээ /м²/"
+                                    rules={[
+                                      {
+                                        required: true,
+                                        message: "Объектын хэмжээ оруулна уу",
+                                      },
+                                      {
+                                        validator: async (_, v) => {
+                                          if (v == null || v === "") {
+                                            return Promise.reject(
+                                              new Error("Объектын хэмжээ оруулна уу"),
+                                            );
+                                          }
+                                          if (Number(v) <= 0) {
+                                            return Promise.reject(
+                                              new Error("Хэмжээ 0-ээс их байх ёстой"),
+                                            );
+                                          }
+                                        },
+                                      },
+                                    ]}
+                                  >
+                                    <AreaInput placeholder="120" />
+                                  </Form.Item>
+
+                                  <Form.Item
+                                    name="object_year_built"
+                                    label="Ашиглалтад орсон он"
+                                    rules={[
+                                      {
+                                        required: true,
+                                        message: "Он оруулна уу",
+                                      },
+                                    ]}
+                                  >
+                                    <Select
+                                      size="large"
+                                      showSearch
+                                      placeholder="Он сонгох"
+                                      options={Array.from(
+                                        { length: 2027 - 1970 },
+                                        (_, i) => {
+                                          const y = 2026 - i;
+                                          return { value: y, label: String(y) };
+                                        },
+                                      )}
+                                    />
+                                  </Form.Item>
+                                </div>
+
+                                <Form.Item
+                                  name="object_construction"
+                                  hidden
+                                  rules={[
+                                    {
+                                      required: true,
+                                      message: "Хийцлэл сонгоно уу",
+                                    },
+                                  ]}
+                                >
+                                  <Input />
+                                </Form.Item>
+                                <div className="mb-5">
+                                  <p className="mb-2 text-sm font-medium text-slate-700">
+                                    Объектын хийцлэл
+                                  </p>
+                                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                                    {OBJECT_CONSTRUCTION_OPTIONS.map((opt) => (
+                                      <SelectCard
+                                        key={opt.value}
+                                        compact
+                                        active={objectConstruction === opt.value}
+                                        onClick={() =>
+                                          form.setFieldValue(
+                                            "object_construction",
+                                            opt.value,
+                                          )
+                                        }
+                                        icon={Building2}
+                                        title={opt.label}
+                                      />
+                                    ))}
+                                  </div>
+                                </div>
+
+                                <Form.Item
+                                  name="object_floors"
+                                  label="Объектын давхар"
+                                  rules={[
+                                    {
+                                      required: true,
+                                      message: "Давхар сонгоно уу",
+                                    },
+                                  ]}
+                                  className="mb-5!"
+                                >
+                                  <Select
+                                    size="large"
+                                    placeholder="Сонгох / бичих"
+                                    showSearch
+                                    options={Array.from({ length: 20 }, (_, i) => ({
+                                      value: i + 1,
+                                      label: String(i + 1),
+                                    }))}
+                                  />
+                                </Form.Item>
+
+                                <Form.Item
+                                  name="object_electricity"
+                                  label="Тог цахилгаан"
+                                  rules={[
+                                    {
+                                      required: true,
+                                      type: "array",
+                                      min: 1,
+                                      message: "Дор хаяж нэг сонголт хийнэ үү",
+                                    },
+                                  ]}
+                                  className="mb-5!"
+                                >
+                                  <Checkbox.Group
+                                    className="flex w-full flex-col gap-2.5"
+                                    options={OBJECT_ELECTRICITY_OPTIONS.map((o) => ({
+                                      value: o.value,
+                                      label: o.label,
+                                    }))}
+                                  />
+                                </Form.Item>
+
+                                <Form.Item
+                                  name="object_water"
+                                  label="Цэвэр бохир"
+                                  rules={[
+                                    {
+                                      required: true,
+                                      type: "array",
+                                      min: 1,
+                                      message: "Дор хаяж нэг сонголт хийнэ үү",
+                                    },
+                                  ]}
+                                  className="mb-5!"
+                                >
+                                  <Checkbox.Group
+                                    className="flex w-full flex-col gap-2.5"
+                                    options={OBJECT_WATER_OPTIONS.map((o) => ({
+                                      value: o.value,
+                                      label: o.label,
+                                    }))}
+                                  />
+                                </Form.Item>
+
+                                <Form.Item
+                                  name="object_heating"
+                                  label="Дулаан хангамж"
+                                  rules={[
+                                    {
+                                      required: true,
+                                      type: "array",
+                                      min: 1,
+                                      message: "Дор хаяж нэг сонголт хийнэ үү",
+                                    },
+                                  ]}
+                                  className="mb-0!"
+                                >
+                                  <Checkbox.Group
+                                    className="flex w-full flex-col gap-2.5"
+                                    options={OBJECT_HEATING_OPTIONS.map((o) => ({
+                                      value: o.value,
+                                      label: o.label,
+                                    }))}
+                                  />
+                                </Form.Item>
+                              </FieldSection>
+                            ) : null}
                           </>
                         ) : (
                           <>
@@ -2020,6 +2275,15 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                           className="mb-5!"
                         >
                           <PropertyImageUploader onBusyChange={setImagesUploading} />
+                        </Form.Item>
+
+                        <Form.Item
+                          name="videos"
+                          label="Бичлэг"
+                          extra="Сонголттой. MP4/WEBM/MOV, хамгийн ихдээ 3 бичлэг."
+                          className="mb-5!"
+                        >
+                          <PropertyVideoUploader onBusyChange={setVideosUploading} />
                         </Form.Item>
 
                         <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4 sm:p-5">

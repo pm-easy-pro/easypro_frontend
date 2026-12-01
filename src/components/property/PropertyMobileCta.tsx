@@ -37,7 +37,11 @@ export function PropertyMobileCta({
           <p className="truncate text-lg font-bold text-[#183E95]">
             {formatPrice(property.price, property.listing_type)}
           </p>
-          <p className="truncate text-xs text-slate-500">{property.listing_type_display}</p>
+          <p className="truncate text-xs text-slate-500">
+            {property.price_negotiable
+              ? "Тохиролцоно"
+              : property.listing_type_display}
+          </p>
         </div>
         {phone ? (
           <a

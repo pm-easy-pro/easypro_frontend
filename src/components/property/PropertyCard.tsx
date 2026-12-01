@@ -120,6 +120,11 @@ export function PropertyCard({ property }: PropertyCardProps) {
                 Баталгаажсан
               </span>
             )}
+            {(property.videos?.length ?? 0) > 0 ? (
+              <span className="inline-flex items-center rounded-lg bg-black/55 px-2 py-1 text-xs font-bold text-white shadow backdrop-blur-sm">
+                Бичлэг
+              </span>
+            ) : null}
           </div>
           {canSlide ? (
             <div className="absolute inset-x-0 bottom-2 z-10 flex justify-center gap-1 opacity-0 group-hover:opacity-100">
@@ -139,7 +144,9 @@ export function PropertyCard({ property }: PropertyCardProps) {
             <p className="text-xl font-bold text-[#183E95]">
               {formatPrice(property.price, property.listing_type)}
             </p>
-            {Number(property.price) >= 1_000_000 ? (
+            {property.price_negotiable ? (
+              <p className="mt-0.5 text-sm font-medium text-slate-500">Тохиролцоно</p>
+            ) : Number(property.price) >= 1_000_000 ? (
               <p className="mt-0.5 text-sm font-medium text-slate-500">
                 {formatPriceShort(property.price)}
               </p>

@@ -84,6 +84,11 @@ export function PropertyRowCard({ property }: PropertyRowCardProps) {
                 Баталгаажсан
               </span>
             )}
+            {(property.videos?.length ?? 0) > 0 ? (
+              <span className="inline-flex w-fit items-center rounded-lg bg-black/55 px-2 py-1 text-[11px] font-bold text-white shadow backdrop-blur-sm">
+                Бичлэг
+              </span>
+            ) : null}
           </div>
         </div>
 
@@ -97,9 +102,13 @@ export function PropertyRowCard({ property }: PropertyRowCardProps) {
                 {property.listing_type_display}
               </span>
             </div>
-            <p className="mt-0.5 text-sm font-medium text-slate-400 md:hidden">
-              {formatPriceShort(property.price)}
-            </p>
+            {property.price_negotiable ? (
+              <p className="mt-0.5 text-sm font-medium text-slate-500">Тохиролцоно</p>
+            ) : (
+              <p className="mt-0.5 text-sm font-medium text-slate-400 md:hidden">
+                {formatPriceShort(property.price)}
+              </p>
+            )}
 
             <h3 className="mt-2 line-clamp-2 text-base font-semibold leading-snug text-slate-900 md:text-lg">
               {property.title}

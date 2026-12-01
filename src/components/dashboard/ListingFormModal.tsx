@@ -16,6 +16,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
 import { PropertyImageUploader } from "@/components/property/PropertyImageUploader";
+import { PropertyVideoUploader } from "@/components/property/PropertyVideoUploader";
 import {
   GeocodeStatusHint,
   LocationPicker,
@@ -374,10 +375,13 @@ export function ListingFormModal({
 
         <Divider className="!my-4" />
         <Text strong className="mb-2 block text-slate-700">
-          Зураг
+          Медиа
         </Text>
         <Form.Item name="images" label="Зургууд" valuePropName="value" getValueFromEvent={(v) => v}>
           <PropertyImageUploader />
+        </Form.Item>
+        <Form.Item name="videos" label="Бичлэг" valuePropName="value" getValueFromEvent={(v) => v}>
+          <PropertyVideoUploader />
         </Form.Item>
 
         <Divider className="!my-4" />

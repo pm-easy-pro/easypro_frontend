@@ -81,6 +81,7 @@ export interface PropertyFormValues {
   has_elevator: boolean;
   contact_phone?: string;
   images?: string[];
+  videos?: string[];
 }
 
 export function toFormValues(p: Property): PropertyFormValues {
@@ -117,6 +118,7 @@ export function toFormValues(p: Property): PropertyFormValues {
     has_elevator: p.has_elevator,
     contact_phone: (p.contact_phone || "").replace(/\D/g, "").slice(0, 20),
     images: p.images || [],
+    videos: p.videos || [],
   };
 }
 
@@ -138,6 +140,7 @@ export function defaultCreateValues(): Partial<PropertyFormValues> {
     contact_phone: "",
     payment_terms: [],
     images: [],
+    videos: [],
     unofficial_addresses_text: "",
     latitude: null,
     longitude: null,
@@ -182,6 +185,7 @@ export function toPayload(values: PropertyFormValues, editing: Property | null) 
     has_elevator: values.has_elevator,
     contact_phone: String(values.contact_phone || "").replace(/\D/g, "").slice(0, 20),
     images: (values.images || []).filter(Boolean),
+    videos: (values.videos || []).filter(Boolean),
   };
 
   if (editing) {

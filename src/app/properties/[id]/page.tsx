@@ -54,7 +54,11 @@ export default async function PropertyDetailPage({ params }: PageProps) {
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)] xl:grid-cols-[minmax(0,1.2fr)_minmax(340px,0.8fr)] xl:gap-10">
             {/* Left: gallery → title → details */}
             <div className="min-w-0 space-y-8">
-              <PropertyGallery images={property.images} title={property.title} />
+              <PropertyGallery
+                images={property.images}
+                videos={property.videos}
+                title={property.title}
+              />
 
               <PropertyDetailHeader property={property} />
               <PropertyQuickStats property={property} />

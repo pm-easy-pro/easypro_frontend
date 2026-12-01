@@ -154,6 +154,7 @@ export interface Property {
   location: number | null;
   location_detail?: Location;
   price: string;
+  price_negotiable?: boolean;
   area_m2: string;
   room_count: number;
   floor?: number | null;
@@ -178,6 +179,7 @@ export interface Property {
   is_active?: boolean;
   thumbnail_url?: string | null;
   images: string[];
+  videos?: string[];
   building_type?: string;
   parcel_number?: string;
   land_right_type?: string;
@@ -187,6 +189,17 @@ export interface Property {
   land_use_type?: string;
   land_use_type_display?: string;
   has_object?: boolean;
+  object_area_m2?: string | number | null;
+  object_year_built?: number | null;
+  object_construction?: string;
+  object_construction_display?: string;
+  object_floors?: number | null;
+  object_electricity?: string[];
+  object_electricity_display?: string;
+  object_water?: string[];
+  object_water_display?: string;
+  object_heating?: string[];
+  object_heating_display?: string;
   contact_phone?: string;
   /** public | company | network */
   visibility_scopes?: string[];

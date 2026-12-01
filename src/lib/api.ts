@@ -485,6 +485,17 @@ export async function uploadPropertyImages(files: File[]) {
   return data.urls;
 }
 
+export async function uploadPropertyVideos(files: File[]) {
+  const formData = new FormData();
+  files.forEach((file) => formData.append("files", file));
+  const { data } = await api.post<{ urls: string[] }>(
+    "/properties/upload-videos/",
+    formData,
+    { timeout: 180_000 },
+  );
+  return data.urls;
+}
+
 export async function fetchManageProperties(params?: {
   search?: string;
   listing_type?: string;

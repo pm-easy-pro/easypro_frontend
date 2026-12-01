@@ -49,6 +49,9 @@ export function PropertyDetailHeader({ property }: PropertyDetailHeaderProps) {
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-slate-100 pt-4 lg:hidden">
         <p className="text-2xl font-bold text-[#183E95]">
           {formatPrice(property.price, property.listing_type)}
+          {property.price_negotiable ? (
+            <span className="ml-2 text-sm font-medium text-slate-500">Тохиролцоно</span>
+          ) : null}
         </p>
         <p className="flex items-center gap-1.5 text-sm text-slate-400">
           <Eye className="h-3.5 w-3.5" />

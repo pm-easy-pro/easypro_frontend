@@ -5,7 +5,9 @@ import {
   Calendar,
   Car,
   Compass,
+  Droplets,
   FileText,
+  Flame,
   Layers,
   LayoutGrid,
   ScrollText,
@@ -14,10 +16,20 @@ import {
   Sun,
   Trees,
   Wind,
+  Zap,
 } from "lucide-react";
 
 import { formatArea, formatFloor, formatYesNo } from "@/lib/format";
-import { getLandRightLabel, getLandUseLabel, landRightNeedsContract } from "@/lib/land-options";
+import {
+  getLandRightLabel,
+  getLandUseLabel,
+  getObjectConstructionLabel,
+  getOptionLabels,
+  landRightNeedsContract,
+  OBJECT_ELECTRICITY_OPTIONS,
+  OBJECT_HEATING_OPTIONS,
+  OBJECT_WATER_OPTIONS,
+} from "@/lib/land-options";
 import type { Property } from "@/types";
 
 interface PropertySpecificationsProps {
@@ -153,6 +165,72 @@ export function PropertySpecifications({ property }: PropertySpecificationsProps
       },
     ];
 
+    const objectItems: SpecItem[] = property.has_object
+      ? [
+          {
+            icon: Square,
+            label: "Объектын хэмжээ",
+            value:
+              property.object_area_m2 != null && property.object_area_m2 !== ""
+                ? formatArea(property.object_area_m2)
+                : null,
+          },
+          {
+            icon: Calendar,
+            label: "Ашиглалтад орсон он",
+            value: property.object_year_built
+              ? `${property.object_year_built} он`
+              : null,
+          },
+          {
+            icon: Layers,
+            label: "Хийцлэл",
+            value:
+              property.object_construction_display ||
+              getObjectConstructionLabel(property.object_construction) ||
+              null,
+          },
+          {
+            icon: ArrowUpDown,
+            label: "Давхар",
+            value:
+              property.object_floors != null ? `${property.object_floors}` : null,
+          },
+          {
+            icon: Zap,
+            label: "Тог цахилгаан",
+            value:
+              property.object_electricity_display ||
+              getOptionLabels(
+                property.object_electricity,
+                OBJECT_ELECTRICITY_OPTIONS,
+              ).join(", ") ||
+              null,
+          },
+          {
+            icon: Droplets,
+            label: "Цэвэр бохир",
+            value:
+              property.object_water_display ||
+              getOptionLabels(property.object_water, OBJECT_WATER_OPTIONS).join(
+                ", ",
+              ) ||
+              null,
+          },
+          {
+            icon: Flame,
+            label: "Дулаан хангамж",
+            value:
+              property.object_heating_display ||
+              getOptionLabels(
+                property.object_heating,
+                OBJECT_HEATING_OPTIONS,
+              ).join(", ") ||
+              null,
+          },
+        ]
+      : [];
+
     return (
       <div className="space-y-6 rounded-2xl border border-slate-200/80 bg-white px-5 py-6 md:px-6">
         <div>
@@ -160,6 +238,7 @@ export function PropertySpecifications({ property }: PropertySpecificationsProps
           <p className="mt-1 text-sm text-slate-500">Талбай, эрх, ашиглалтын зориулалт</p>
         </div>
         <SpecSection title="Газар" items={landItems} />
+        {objectItems.length ? <SpecSection title="Объект" items={objectItems} /> : null}
         <DescriptionBlock property={property} />
         <AliasesBlock property={property} />
       </div>
