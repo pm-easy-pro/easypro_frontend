@@ -16,6 +16,28 @@ export const LISTING_STATUS_OPTIONS = [
   { value: "archived", label: "Архив" },
 ];
 
+/** Owner/agent can mark deal done; pending stays staff-only. */
+export const OWNER_LISTING_STATUS_OPTIONS = LISTING_STATUS_OPTIONS.filter(
+  (opt) => opt.value !== "pending",
+);
+
+export function listingStatusOptions(isStaff = false, current?: string) {
+  const base = isStaff ? LISTING_STATUS_OPTIONS : OWNER_LISTING_STATUS_OPTIONS;
+  if (current && !base.some((opt) => opt.value === current)) {
+    const extra = LISTING_STATUS_OPTIONS.find((opt) => opt.value === current);
+    return extra ? [...base, extra] : base;
+  }
+  return base;
+}
+
+export function closedStatusForListing(listingType?: string) {
+  return listingType === "rent" ? "rented" : "sold";
+}
+
+export function closedStatusLabel(listingType?: string) {
+  return listingType === "rent" ? "Түрээслэгдсэн" : "Зарагдсан";
+}
+
 export const BUILDING_TYPE_OPTIONS = [
   { value: "Панел", label: "Панел" },
   { value: "Тоосго", label: "Тоосго" },

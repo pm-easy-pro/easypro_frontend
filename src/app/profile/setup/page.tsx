@@ -33,7 +33,7 @@ const PROFILE_OPTIONS = [
   {
     value: "owner" as const,
     title: "Хувь хүн",
-    description: "Өөрийн байр, гэр, газрыг зарж / түрээслүүлнэ",
+    description: "Өөрийн байр, гэрийг зарж / түрээслүүлнэ, газрыг зарна",
     icon: Home,
     benefit: "Шууд зар нэмнэ",
   },

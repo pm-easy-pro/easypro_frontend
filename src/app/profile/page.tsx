@@ -340,13 +340,24 @@ function ProfilePageContent() {
                     <ArrowRight className="h-4 w-4 text-slate-400" />
                   </Link>
                 </li>
+                {!user.is_staff && !user.is_company_admin ? (
+                  <li>
+                    <Link
+                      href="/my-listings"
+                      className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium text-slate-800 transition hover:border-[#183E95]/30 hover:bg-[#183E95]/5"
+                    >
+                      Миний зарууд
+                      <ArrowRight className="h-4 w-4 text-slate-400" />
+                    </Link>
+                  </li>
+                ) : null}
                 {!user.is_staff && !user.is_company_admin && user.id ? (
                   <li>
                     <Link
                       href={`/owners/${user.id}`}
                       className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium text-slate-800 transition hover:border-[#183E95]/30 hover:bg-[#183E95]/5"
                     >
-                      Миний нийтэлсэн зарууд
+                      Нийтэд харагдах зарууд
                       <ArrowRight className="h-4 w-4 text-slate-400" />
                     </Link>
                   </li>

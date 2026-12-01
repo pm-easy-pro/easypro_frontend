@@ -13,7 +13,6 @@ import {
   Card,
   Descriptions,
   Modal,
-  Select,
   Space,
   Tag,
   Typography,
@@ -23,11 +22,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { ListingFormModal } from "@/components/dashboard/ListingFormModal";
 import {
-  LISTING_STATUS_COLOR,
-  LISTING_STATUS_OPTIONS,
   formatListingPrice,
   listingCoverUrl,
 } from "@/components/dashboard/listingForm";
+import { ListingStatusControl } from "@/components/listing/ListingStatusControl";
 import {
   deleteManageProperty,
   fetchManageProperty,
@@ -104,7 +102,7 @@ export default function DashboardListingDetailPage() {
   };
 
   const handleStatusChange = async (status: string) => {
-    if (!property || !isStaff || status === property.status) return;
+    if (!property || status === property.status) return;
     setStatusSaving(true);
     try {
       const updated = await updateManageProperty(property.id, {
@@ -213,20 +211,14 @@ export default function DashboardListingDetailPage() {
               <Text type="secondary" className="mb-1 block text-xs uppercase tracking-wide">
                 Төлөв
               </Text>
-              {isStaff ? (
-                <Select
-                  className="w-full"
-                  size="large"
-                  value={property.status}
-                  loading={statusSaving}
-                  options={LISTING_STATUS_OPTIONS}
-                  onChange={handleStatusChange}
-                />
-              ) : (
-                <Tag color={LISTING_STATUS_COLOR[property.status] ?? "default"} className="!text-sm">
-                  {property.status_display || property.status}
-                </Tag>
-              )}
+              <ListingStatusControl
+                status={property.status}
+                listingType={property.listing_type}
+                loading={statusSaving}
+                isStaff={isStaff}
+                size="large"
+                onChange={handleStatusChange}
+              />
             </div>
 
             <div className="flex flex-wrap gap-1.5">

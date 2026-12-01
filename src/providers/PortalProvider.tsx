@@ -15,7 +15,7 @@ export const STAFF_PORTAL: PortalConfig = {
   mode: "staff",
   basePath: "/dashboard",
   loginPath: "/dashboard/login",
-  homeLabel: "Dashboard",
+  homeLabel: "Самбар",
 };
 
 export const COMPANY_PORTAL: PortalConfig = {

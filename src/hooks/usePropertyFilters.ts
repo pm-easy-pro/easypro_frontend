@@ -22,8 +22,12 @@ export function usePropertyFilters(options: UsePropertyFiltersOptions = {}) {
     searchParams.forEach((value, key) => {
       if (value) (params as Record<string, string>)[key] = value;
     });
-    if (catalog === "land" && !params.property_type) {
-      params.property_type = "land";
+    if (catalog === "land") {
+      if (!params.property_type) params.property_type = "land";
+      // Land listings are sell-only.
+      if (params.listing_type && params.listing_type !== "sell") {
+        params.listing_type = "sell";
+      }
     }
     return params;
   }, [searchParams, catalog]);
@@ -41,6 +45,9 @@ export function usePropertyFilters(options: UsePropertyFiltersOptions = {}) {
       const merged = { ...base, ...next };
       if (catalog === "land") {
         merged.property_type = "land";
+        if (merged.listing_type && merged.listing_type !== "sell") {
+          merged.listing_type = "sell";
+        }
       } else if (merged.property_type === "land") {
         delete merged.property_type;
       }
@@ -61,11 +68,11 @@ export function usePropertyFilters(options: UsePropertyFiltersOptions = {}) {
 
   const resetFilters = useCallback(() => {
     setSelectedLocations([]);
-    const listing = filters.listing_type;
     if (catalog === "land") {
-      router.push(listing ? `${basePath}?listing_type=${listing}&property_type=land` : `${basePath}?property_type=land`);
+      router.push(`${basePath}?property_type=land`);
       return;
     }
+    const listing = filters.listing_type;
     router.push(listing ? `${basePath}?listing_type=${listing}` : basePath);
   }, [filters.listing_type, router, basePath, catalog]);
 

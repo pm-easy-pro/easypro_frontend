@@ -53,15 +53,13 @@ function SectionHeader({
 }
 
 export default async function HomePage() {
-  let featured = EMPTY_PROPERTIES;
   let latest = EMPTY_PROPERTIES;
   let landListings = EMPTY_PROPERTIES;
   let options = EMPTY_FILTER_OPTIONS;
 
   try {
-    [featured, latest, landListings, options] = await Promise.all([
-      fetchProperties({ listing_type: "sell", ordering: "most_viewed", exclude_property_type: "land" }),
-      fetchProperties({ ordering: "newest", exclude_property_type: "land" }),
+    [latest, landListings, options] = await Promise.all([
+      fetchProperties({ ordering: "newest" }),
       fetchProperties({ property_type: "land", ordering: "newest" }),
       fetchFilterOptions(),
     ]);
@@ -70,12 +68,13 @@ export default async function HomePage() {
   }
 
   const latestProperties = latest.results.slice(0, 10);
-  const topProperties = featured.results.slice(0, 10);
   const landProperties = landListings.results.slice(0, 10);
-  const mapProperties = [...latest.results, ...landListings.results].slice(0, 12);
+  const mapProperties = latest.results.slice(0, 12);
 
   return (
     <div className="bg-[#f4f6f9]">
+      <HomeCategoryGrid propertyTypes={options.property_types} />
+
       {/* Newest listings — first after header */}
       <section className="mx-auto max-w-[1600px] px-4 pt-6 pb-10 md:px-6 md:pt-8 md:pb-12">
         <SectionHeader
@@ -96,24 +95,6 @@ export default async function HomePage() {
             >
               Эхний зарыг нэмэх →
             </Link>
-          </div>
-        )}
-      </section>
-
-      {/* Featured listings */}
-      <section className="mx-auto max-w-[1600px] px-4 pb-10 md:px-6 md:pb-12">
-        <SectionHeader
-          title="Онцлох зарууд"
-          href="/properties?listing_type=sell&ordering=most_viewed"
-          linkLabel="Бүх зар үзэх"
-        />
-
-        {topProperties.length > 0 ? (
-          <PropertyGrid properties={topProperties} columns={5} />
-        ) : (
-          <div className="rounded-2xl border border-dashed border-slate-200 bg-white py-16 text-center">
-            <Building2 className="mx-auto h-10 w-10 text-slate-300" />
-            <p className="mt-3 text-slate-500">Одоогоор онцлох зар байхгүй байна</p>
           </div>
         )}
       </section>
@@ -141,8 +122,6 @@ export default async function HomePage() {
           </div>
         )}
       </section>
-
-      <HomeCategoryGrid propertyTypes={options.property_types} />
 
       <HomeMapSection properties={mapProperties} />
 

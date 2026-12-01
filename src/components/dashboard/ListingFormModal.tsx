@@ -23,6 +23,7 @@ import {
 import {
   BUILDING_TYPE_OPTIONS,
   defaultCreateValues,
+  listingStatusOptions,
   toFormValues,
   toPayload,
   type PropertyFormValues,
@@ -63,6 +64,16 @@ export function ListingFormModal({
   const longitude = Form.useWatch("longitude", form);
   const officialAddress = Form.useWatch("official_address", form);
   const unofficialText = Form.useWatch("unofficial_addresses_text", form);
+  const propertyType = Form.useWatch("property_type", form);
+  const listingTypeOptions = (options?.listing_types || []).filter((item) =>
+    propertyType === "land" ? item.value === "sell" : item.value === "sell" || item.value === "rent",
+  );
+
+  useEffect(() => {
+    if (propertyType === "land" && form.getFieldValue("listing_type") === "rent") {
+      form.setFieldValue("listing_type", "sell");
+    }
+  }, [propertyType, form]);
 
   const mapPos =
     latitude != null &&
@@ -144,10 +155,15 @@ export function ListingFormModal({
         </Form.Item>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
           <Form.Item name="listing_type" label="Зарын төрөл" rules={[{ required: true }]}>
-            <Select options={options?.listing_types} />
+            <Select options={listingTypeOptions} />
           </Form.Item>
           <Form.Item name="property_type" label="Үл хөдлөхийн төрөл" rules={[{ required: true }]}>
-            <Select options={options?.property_types} />
+            <Select
+              options={options?.property_types}
+              onChange={(value) => {
+                if (value === "land") form.setFieldValue("listing_type", "sell");
+              }}
+            />
           </Form.Item>
           <Form.Item name="condition" label="Нөхцөл" rules={[{ required: true }]}>
             <Select options={options?.conditions} />
@@ -155,15 +171,7 @@ export function ListingFormModal({
         </div>
         <div className="grid grid-cols-2 gap-3">
           <Form.Item name="status" label="Төлөв" rules={[{ required: true }]}>
-            <Select
-              options={[
-                { value: "active", label: "Идэвхтэй" },
-                { value: "pending", label: "Хүлээгдэж буй" },
-                { value: "sold", label: "Зарагдсан" },
-                { value: "rented", label: "Түрээслэгдсэн" },
-                { value: "archived", label: "Архив" },
-              ]}
-            />
+            <Select options={listingStatusOptions(isStaff, editing?.status)} />
           </Form.Item>
           {isStaff ? (
             <Form.Item name="listing_owner_type" label="Зарын эзэн">

@@ -172,16 +172,25 @@ export function PropertiesPage({ catalog = "real_estate" }: PropertiesPageProps)
   return (
     <div className="min-h-screen bg-[#f4f6f9]">
       <SearchHeader
-        listingTypes={scopedOptions.listing_types.filter(
-          (item) => item.value === "sell" || item.value === "rent",
-        )}
-        listingType={filters.listing_type || "sell"}
+        listingTypes={
+          isLandCatalog
+            ? scopedOptions.listing_types.filter((item) => item.value === "sell")
+            : scopedOptions.listing_types.filter(
+                (item) => item.value === "sell" || item.value === "rent",
+              )
+        }
+        listingType={isLandCatalog ? "sell" : filters.listing_type || "sell"}
         search={filters.search}
         selectedLocations={selectedLocations}
         resultCount={total}
         loading={loading}
         title={isLandCatalog ? "Газар" : "Үл хөдлөх"}
-        onListingTypeChange={(listing_type) => setFilters({ listing_type, page: undefined }, true)}
+        onListingTypeChange={(listing_type) =>
+          setFilters(
+            { listing_type: isLandCatalog ? "sell" : listing_type, page: undefined },
+            true,
+          )
+        }
         onSearch={(search) => setFilters({ search: search || undefined, page: undefined })}
         onOpenLocation={() => setLocationOpen(true)}
       >

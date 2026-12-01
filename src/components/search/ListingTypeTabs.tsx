@@ -12,6 +12,10 @@ interface ListingTypeTabsProps {
 }
 
 export function ListingTypeTabs({ options, value, onChange, compact }: ListingTypeTabsProps) {
+  if (options.length <= 1) {
+    return null;
+  }
+
   return (
     <div
       className={`inline-flex shrink-0 rounded-xl bg-slate-100 p-0.5 ring-1 ring-slate-200/60 ${

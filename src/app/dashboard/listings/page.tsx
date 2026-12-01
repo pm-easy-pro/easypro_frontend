@@ -20,12 +20,12 @@ import { useCallback, useEffect, useState } from "react";
 
 import { ListingFormModal } from "@/components/dashboard/ListingFormModal";
 import {
-  LISTING_STATUS_COLOR,
   formatListingPrice,
   listingCoverUrl,
 } from "@/components/dashboard/listingForm";
+import { ListingStatusControl } from "@/components/listing/ListingStatusControl";
 import { getPostPropertyHref } from "@/lib/auth-routes";
-import { fetchManageProperties } from "@/lib/api";
+import { fetchManageProperties, updateManageProperty } from "@/lib/api";
 import { useAuth } from "@/providers/AuthProvider";
 import { portalPath, usePortal } from "@/providers/PortalProvider";
 import type { Property } from "@/types";
@@ -48,6 +48,7 @@ export default function DashboardListingsPage() {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string | undefined>();
   const [createOpen, setCreateOpen] = useState(false);
+  const [statusSavingId, setStatusSavingId] = useState<number | null>(null);
 
   const detailHref = (id: number) => portalPath(portal.basePath, `listings/${id}`);
 
@@ -70,6 +71,23 @@ export default function DashboardListingsPage() {
     },
     [],
   );
+
+  const handleStatusChange = async (property: Property, status: string) => {
+    if (status === property.status) return;
+    setStatusSavingId(property.id);
+    try {
+      const updated = await updateManageProperty(property.id, {
+        status,
+        is_active: status !== "archived",
+      });
+      setListings((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      message.success("Төлөв шинэчлэгдлээ");
+    } catch {
+      message.error("Төлөв солиход алдаа гарлаа");
+    } finally {
+      setStatusSavingId(null);
+    }
+  };
 
   useEffect(() => {
     if (canManage) load(page, query, statusFilter);
@@ -163,11 +181,19 @@ export default function DashboardListingsPage() {
       title: "Төлөв",
       dataIndex: "status",
       key: "status",
-      width: 120,
+      width: 160,
       render: (status: string, record: Property) => (
-        <Tag color={LISTING_STATUS_COLOR[status] ?? "default"}>
-          {record.status_display || status}
-        </Tag>
+        <div onClick={(e) => e.stopPropagation()}>
+          <ListingStatusControl
+            status={status}
+            listingType={record.listing_type}
+            loading={statusSavingId === record.id}
+            isStaff={isStaff}
+            size="small"
+            showQuickActions={false}
+            onChange={(next) => void handleStatusChange(record, next)}
+          />
+        </div>
       ),
     },
     {

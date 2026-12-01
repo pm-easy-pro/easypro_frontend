@@ -759,6 +759,7 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
   useEffect(() => {
     if (isLand) {
       form.setFieldValue("property_type", "land");
+      form.setFieldValue("listing_type", "sell");
     } else if (propertyType === "land") {
       form.setFieldValue("property_type", "apartment");
     }
@@ -782,7 +783,19 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
     }
   }, [user, form]);
 
-  const progress = useMemo(() => Math.round(((step + 1) / STEPS.length) * 100), [step]);
+  const wizardSteps = useMemo(
+    () =>
+      STEPS.map((item) =>
+        isLand && item.key === "type"
+          ? { ...item, title: "Газар", hint: "Зөвхөн зарна" }
+          : item,
+      ),
+    [isLand],
+  );
+  const progress = useMemo(
+    () => Math.round(((step + 1) / wizardSteps.length) * 100),
+    [step, wizardSteps.length],
+  );
 
   const stepFields: string[][] = [
     ["listing_type", "property_type"],
@@ -907,7 +920,7 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
       const payload: Record<string, unknown> = {
         title: String(values.title).trim(),
         description,
-        listing_type: values.listing_type,
+        listing_type: isLand ? "sell" : values.listing_type,
         property_type: isLand ? "land" : values.property_type,
         condition: values.condition || "good",
         district:
@@ -987,7 +1000,9 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
   const listingOptions = (options?.listing_types || [
     { value: "sell", label: "Зарна" },
     { value: "rent", label: "Түрээслүүлнэ" },
-  ]).filter((o) => o.value === "sell" || o.value === "rent");
+  ]).filter((o) =>
+    isLand ? o.value === "sell" : o.value === "sell" || o.value === "rent",
+  );
   const propertyOptions = (options?.property_types?.length
     ? options.property_types
     : FALLBACK_PROPERTY_TYPES
@@ -1199,7 +1214,7 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                   <p className="mt-0.5 text-2xl font-bold text-slate-900">{progress}%</p>
                 </div>
                 <p className="text-xs text-slate-400">
-                  {step + 1}/{STEPS.length}
+                  {step + 1}/{wizardSteps.length}
                 </p>
               </div>
               <div className="mb-5 h-1.5 overflow-hidden rounded-full bg-slate-100">
@@ -1210,7 +1225,7 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                 />
               </div>
               <nav className="space-y-1" aria-label="Алхмууд">
-                {STEPS.map((s, i) => {
+                {wizardSteps.map((s, i) => {
                   const Icon = s.icon;
                   const done = i < step;
                   const current = i === step;
@@ -1263,11 +1278,11 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
             <div className="mb-4 rounded-2xl border border-white/80 bg-white/90 p-4 shadow-sm backdrop-blur lg:hidden">
               <div className="mb-3 flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-sm font-semibold text-slate-900">{STEPS[step].title}</p>
-                  <p className="text-xs text-slate-500">{STEPS[step].hint}</p>
+                  <p className="text-sm font-semibold text-slate-900">{wizardSteps[step].title}</p>
+                  <p className="text-xs text-slate-500">{wizardSteps[step].hint}</p>
                 </div>
                 <span className="rounded-full bg-brand/10 px-2.5 py-1 text-xs font-semibold text-brand">
-                  {step + 1}/{STEPS.length}
+                  {step + 1}/{wizardSteps.length}
                 </span>
               </div>
               <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-slate-100">
@@ -1277,7 +1292,7 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                 />
               </div>
               <div className="flex gap-1.5">
-                {STEPS.map((s, i) => (
+                {wizardSteps.map((s, i) => (
                   <button
                     key={s.key}
                     type="button"
@@ -1327,28 +1342,33 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                       <div className="space-y-7">
                         <StepHeader
                           icon={CircleDollarSign}
-                          title={isLand ? "Зарын төрөл" : "Юу зарлах вэ?"}
+                          title={isLand ? "Газар зарлах" : "Юу зарлах вэ?"}
                           description={
                             isLand
-                              ? "Газраа зарна эсвэл түрээслүүлнэ гэж сонгоно уу"
+                              ? "Газар зөвхөн зарна. Дараагийн алхамд байршил оруулна"
                               : "Зарын төрөл болон үл хөдлөхийн төрлийг сонгоно уу"
                           }
                         />
 
                         <div>
                           <p className="mb-3 text-sm font-semibold text-slate-800">Зарын төрөл</p>
-                          <div className="grid grid-cols-2 gap-3">
+                          <div className={`grid gap-3 ${isLand ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2"}`}>
                             {listingOptions.map((opt) => (
                               <SelectCard
                                 key={opt.value}
                                 active={listingType === opt.value}
-                                onClick={() => form.setFieldValue("listing_type", opt.value)}
+                                onClick={() => {
+                                  if (isLand) return;
+                                  form.setFieldValue("listing_type", opt.value);
+                                }}
                                 icon={opt.value === "sell" ? CircleDollarSign : KeyRound}
                                 title={opt.label}
                                 subtitle={
-                                  opt.value === "sell"
-                                    ? "Үл хөдлөхөө зарж байна"
-                                    : "Түрээслүүлэх байр"
+                                  isLand
+                                    ? "Газар зөвхөн зарна"
+                                    : opt.value === "sell"
+                                      ? "Үл хөдлөхөө зарж байна"
+                                      : "Түрээслүүлэх байр"
                                 }
                               />
                             ))}

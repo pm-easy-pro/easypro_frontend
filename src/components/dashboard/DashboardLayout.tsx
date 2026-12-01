@@ -34,7 +34,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   listings: "Зарууд",
   companies: "Компаниуд",
   agents: "Агентүүд",
-  invites: "Урилга & бүртгэл",
+  invites: "Урилга ба бүртгэл",
   subscription: "Захиалга",
   packages: "Багцууд",
   profile: "Профайл",
@@ -75,7 +75,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     }
     if (isStaff || isCompanyAdmin) {
       items.push({ key: portalPath(p, "agents"), icon: <TeamOutlined />, label: "Агентүүд" });
-      items.push({ key: portalPath(p, "invites"), icon: <GiftOutlined />, label: "Урилга & бүртгэл" });
+      items.push({ key: portalPath(p, "invites"), icon: <GiftOutlined />, label: "Урилга ба бүртгэл" });
     }
     if (hasAgent) {
       items.push({

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, X } from "lucide-react";
 
+import { CategoryFilter } from "@/components/search/CategoryFilter";
 import { ListingTypeTabs } from "@/components/search/ListingTypeTabs";
 import { fetchFilterOptions } from "@/lib/api";
 import type { FilterOption } from "@/types";
@@ -45,7 +46,9 @@ export function HeaderSearch() {
 
   const isLandSearch = propertyType === "land";
   const catalogPath = isLandSearch ? "/land" : "/properties";
-  const sellRentTypes = listingTypes.filter((t) => t.value === "sell" || t.value === "rent");
+  const sellRentTypes = listingTypes.filter((t) =>
+    isLandSearch ? t.value === "sell" : t.value === "sell" || t.value === "rent",
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -104,7 +107,9 @@ export function HeaderSearch() {
   }, [open]);
 
   const buildParams = (extra?: Record<string, string | undefined>) => {
-    const params = new URLSearchParams({ listing_type: listingType });
+    const params = new URLSearchParams({
+      listing_type: isLandSearch ? "sell" : listingType,
+    });
     if (query.trim()) params.set("search", query.trim());
     if (propertyType && propertyType !== "land") params.set("property_type", propertyType);
     if (roomCount && !isLandSearch) params.set("room_count", roomCount);
@@ -163,8 +168,14 @@ export function HeaderSearch() {
               <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-3 py-2.5 sm:px-4">
                 <ListingTypeTabs
                   compact
-                  options={sellRentTypes.length ? sellRentTypes : DEFAULT_LISTING_TYPES}
-                  value={listingType}
+                  options={
+                    sellRentTypes.length
+                      ? sellRentTypes
+                      : isLandSearch
+                        ? DEFAULT_LISTING_TYPES.filter((t) => t.value === "sell")
+                        : DEFAULT_LISTING_TYPES
+                  }
+                  value={isLandSearch ? "sell" : listingType}
                   onChange={setListingType}
                 />
                 <button
@@ -194,25 +205,20 @@ export function HeaderSearch() {
                 {propertyTypes.length > 0 ? (
                   <div>
                     <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">
-                      Төрөл
+                      Ангилал
                     </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {propertyTypes.map((type) => (
-                        <button
-                          key={type.value}
-                          type="button"
-                          onClick={() => {
-                            const next =
-                              propertyType === type.value ? undefined : type.value;
-                            setPropertyType(next);
-                            if (next === "land") setRoomCount(undefined);
-                          }}
-                          className={chipClass(propertyType === type.value)}
-                        >
-                          {type.label}
-                        </button>
-                      ))}
-                    </div>
+                    <CategoryFilter
+                      size="sm"
+                      types={propertyTypes}
+                      value={propertyType}
+                      onChange={(next) => {
+                        setPropertyType(next);
+                        if (next === "land") {
+                          setRoomCount(undefined);
+                          setListingType("sell");
+                        }
+                      }}
+                    />
                   </div>
                 ) : null}
 
