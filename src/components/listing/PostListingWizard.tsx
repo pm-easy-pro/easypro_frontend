@@ -1177,8 +1177,7 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
     }
     reviewRows.push({
       label: "Объект",
-      value:
-        hasObject === true || hasObject === "true" ? "Объекттэй" : "Объектгүй",
+      value: hasObject ? "Объекттэй" : "Объектгүй",
     });
   }
 
