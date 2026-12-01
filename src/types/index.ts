@@ -327,3 +327,35 @@ export interface DashboardStats {
     active_subscription: boolean;
   };
 }
+
+export interface PropertyViewRecordResponse {
+  recorded: boolean;
+  viewer_key: string;
+  views_count: number;
+}
+
+export interface PropertyViewerRow {
+  viewer_key: string;
+  is_anonymous: boolean;
+  display_name: string;
+  phone: string;
+  user_id: number | null;
+  view_count: number;
+  first_viewed_at: string;
+  last_viewed_at: string;
+  views_last_7_days: number;
+}
+
+export interface PropertyViewersAnalytics {
+  summary: {
+    total_views: number;
+    unique_viewers: number;
+    authenticated_viewers: number;
+    anonymous_viewers: number;
+    views_last_7_days: number;
+    views_last_30_days: number;
+    property_views_count: number;
+  };
+  viewers: PropertyViewerRow[];
+  daily: { date: string; count: number }[];
+}

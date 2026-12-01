@@ -21,6 +21,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { ListingFormModal } from "@/components/dashboard/ListingFormModal";
+import { ListingViewAnalytics } from "@/components/dashboard/ListingViewAnalytics";
 import {
   formatListingPrice,
   listingCoverUrl,
@@ -271,6 +272,8 @@ export default function DashboardListingDetailPage() {
           </div>
         </Card>
       </div>
+
+      {isStaff ? <ListingViewAnalytics propertyId={property.id} /> : null}
 
       <Card className="shadow-sm" title="Дэлгэрэнгүй">
         <Paragraph className="whitespace-pre-wrap text-slate-700">

@@ -12,6 +12,7 @@ import { PropertyMobileCta } from "@/components/property/PropertyMobileCta";
 import { PropertyOfferPanel } from "@/components/property/PropertyOfferPanel";
 import { PropertyQuickStats } from "@/components/property/PropertyQuickStats";
 import { PropertySpecifications } from "@/components/property/PropertySpecifications";
+import { PropertyViewTracker } from "@/components/property/PropertyViewTracker";
 import { RelatedProperties } from "@/components/property/RelatedProperties";
 import { fetchProperty } from "@/lib/api";
 
@@ -38,6 +39,7 @@ export default async function PropertyDetailPage({ params }: PageProps) {
 
   return (
     <AmenityPinProvider>
+      <PropertyViewTracker propertyId={property.id} />
       <div className="bg-[#f4f6f9]">
         <div className="mx-auto max-w-7xl px-4 pb-28 pt-6 md:px-6 md:pb-16 md:pt-8">
           <nav className="mb-5 flex items-center gap-1.5 text-sm text-slate-500" aria-label="Breadcrumb">

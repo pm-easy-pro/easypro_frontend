@@ -18,6 +18,8 @@ import type {
   PaginatedResponse,
   Property,
   PropertyFilters,
+  PropertyViewersAnalytics,
+  PropertyViewRecordResponse,
   Subscription,
   SubscriptionPackage,
   SubscriptionPackagePayload,
@@ -126,6 +128,22 @@ export async function fetchProperties(params?: PropertyFilters) {
 
 export async function fetchProperty(id: string | number) {
   const { data } = await api.get<Property>(`/properties/${id}/`);
+  return data;
+}
+
+export async function recordPropertyView(id: string | number, viewerKey?: string | null) {
+  const body = viewerKey ? { viewer_key: viewerKey } : {};
+  const { data } = await api.post<PropertyViewRecordResponse>(
+    `/properties/${id}/view/`,
+    body,
+  );
+  return data;
+}
+
+export async function fetchPropertyViewers(id: string | number) {
+  const { data } = await api.get<PropertyViewersAnalytics>(
+    `/properties/manage/${id}/viewers/`,
+  );
   return data;
 }
 
