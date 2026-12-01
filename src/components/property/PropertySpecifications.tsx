@@ -238,7 +238,7 @@ export function PropertySpecifications({ property }: PropertySpecificationsProps
           <p className="mt-1 text-sm text-slate-500">Талбай, эрх, ашиглалтын зориулалт</p>
         </div>
         <SpecSection title="Газар" items={landItems} />
-        {objectItems.length ? <SpecSection title="Объект" items={objectItems} /> : null}
+        <SpecSection title="Объект" items={objectItems} />
         <DescriptionBlock property={property} />
         <AliasesBlock property={property} />
       </div>

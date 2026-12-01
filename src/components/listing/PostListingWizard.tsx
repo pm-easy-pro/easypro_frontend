@@ -833,18 +833,7 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
 
   const goNext = async () => {
     try {
-      const fields = [...stepFields[step]];
-      if (step === 2 && isLand && isTruthyFlag(form.getFieldValue("has_object"))) {
-        fields.push(
-          "object_area_m2",
-          "object_year_built",
-          "object_construction",
-          "object_floors",
-          "object_electricity",
-          "object_water",
-          "object_heating",
-        );
-      }
+      const fields = stepFields[step];
       if (fields.length) {
         await form.validateFields(fields);
       }
@@ -1003,7 +992,14 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
         }
 
         if (isTruthyFlag(values.has_object)) {
-          payload.object_area_m2 = Number(values.object_area_m2);
+          const objectArea =
+            values.object_area_m2 == null || values.object_area_m2 === ""
+              ? null
+              : Number(values.object_area_m2);
+          payload.object_area_m2 =
+            objectArea != null && Number.isFinite(objectArea) && objectArea > 0
+              ? objectArea
+              : null;
           payload.object_year_built = optionalInt(values.object_year_built);
           payload.object_construction = values.object_construction || "";
           payload.object_floors = optionalInt(values.object_floors);
@@ -1874,22 +1870,17 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
 
                             {hasObject ? (
                               <FieldSection title="Объектын мэдээлэл">
+                                <p className="mb-4 text-xs text-slate-500">
+                                  Зөвхөн мэдэж байгаа мэдээллээ оруулна уу — хоосон үлдээж болно
+                                </p>
                                 <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
                                   <Form.Item
                                     name="object_area_m2"
                                     label="Объектын хэмжээ /м²/"
                                     rules={[
                                       {
-                                        required: true,
-                                        message: "Объектын хэмжээ оруулна уу",
-                                      },
-                                      {
                                         validator: async (_, v) => {
-                                          if (v == null || v === "") {
-                                            return Promise.reject(
-                                              new Error("Объектын хэмжээ оруулна уу"),
-                                            );
-                                          }
+                                          if (v == null || v === "") return;
                                           if (Number(v) <= 0) {
                                             return Promise.reject(
                                               new Error("Хэмжээ 0-ээс их байх ёстой"),
@@ -1902,18 +1893,10 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                                     <AreaInput placeholder="120" />
                                   </Form.Item>
 
-                                  <Form.Item
-                                    name="object_year_built"
-                                    label="Ашиглалтад орсон он"
-                                    rules={[
-                                      {
-                                        required: true,
-                                        message: "Он оруулна уу",
-                                      },
-                                    ]}
-                                  >
+                                  <Form.Item name="object_year_built" label="Ашиглалтад орсон он">
                                     <Select
                                       size="large"
+                                      allowClear
                                       showSearch
                                       placeholder="Он сонгох"
                                       options={Array.from(
@@ -1927,16 +1910,7 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                                   </Form.Item>
                                 </div>
 
-                                <Form.Item
-                                  name="object_construction"
-                                  hidden
-                                  rules={[
-                                    {
-                                      required: true,
-                                      message: "Хийцлэл сонгоно уу",
-                                    },
-                                  ]}
-                                >
+                                <Form.Item name="object_construction" hidden>
                                   <Input />
                                 </Form.Item>
                                 <div className="mb-5">
@@ -1952,7 +1926,9 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                                         onClick={() =>
                                           form.setFieldValue(
                                             "object_construction",
-                                            opt.value,
+                                            objectConstruction === opt.value
+                                              ? ""
+                                              : opt.value,
                                           )
                                         }
                                         icon={Building2}
@@ -1965,16 +1941,11 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                                 <Form.Item
                                   name="object_floors"
                                   label="Объектын давхар"
-                                  rules={[
-                                    {
-                                      required: true,
-                                      message: "Давхар сонгоно уу",
-                                    },
-                                  ]}
                                   className="mb-5!"
                                 >
                                   <Select
                                     size="large"
+                                    allowClear
                                     placeholder="Сонгох / бичих"
                                     showSearch
                                     options={Array.from({ length: 20 }, (_, i) => ({
@@ -1987,14 +1958,6 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                                 <Form.Item
                                   name="object_electricity"
                                   label="Тог цахилгаан"
-                                  rules={[
-                                    {
-                                      required: true,
-                                      type: "array",
-                                      min: 1,
-                                      message: "Дор хаяж нэг сонголт хийнэ үү",
-                                    },
-                                  ]}
                                   className="mb-5!"
                                 >
                                   <Checkbox.Group
@@ -2009,14 +1972,6 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                                 <Form.Item
                                   name="object_water"
                                   label="Цэвэр бохир"
-                                  rules={[
-                                    {
-                                      required: true,
-                                      type: "array",
-                                      min: 1,
-                                      message: "Дор хаяж нэг сонголт хийнэ үү",
-                                    },
-                                  ]}
                                   className="mb-5!"
                                 >
                                   <Checkbox.Group
@@ -2031,14 +1986,6 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                                 <Form.Item
                                   name="object_heating"
                                   label="Дулаан хангамж"
-                                  rules={[
-                                    {
-                                      required: true,
-                                      type: "array",
-                                      min: 1,
-                                      message: "Дор хаяж нэг сонголт хийнэ үү",
-                                    },
-                                  ]}
                                   className="mb-0!"
                                 >
                                   <Checkbox.Group
