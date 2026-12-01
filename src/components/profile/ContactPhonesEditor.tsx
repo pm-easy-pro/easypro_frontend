@@ -8,14 +8,18 @@ function digitsOnly(value: string) {
   return value.replace(/\D/g, "").slice(0, 8);
 }
 
-export function listingPhoneChoices(user: {
-  phone?: string;
-  agent_profile?: { phone?: string; contact_phones?: string[] } | null;
-}) {
+export function listingPhoneChoices(
+  user: {
+    phone?: string;
+    agent_profile?: { phone?: string; contact_phones?: string[] } | null;
+  },
+  extras: Array<string | null | undefined> = [],
+) {
   const raw = [
     user.phone,
     user.agent_profile?.phone,
     ...(user.agent_profile?.contact_phones || []),
+    ...extras,
   ];
   const seen = new Set<string>();
   const out: string[] = [];
@@ -26,6 +30,40 @@ export function listingPhoneChoices(user: {
     out.push(digits);
   }
   return out;
+}
+
+/** Ant Design Form-compatible phone picker (button chips). */
+export function PhoneChoiceSwitch({
+  value,
+  onChange,
+  options,
+}: {
+  value?: string;
+  onChange?: (next: string) => void;
+  options: string[];
+}) {
+  const current = digitsOnly(String(value || ""));
+  return (
+    <div className="flex flex-wrap gap-2">
+      {options.map((p) => {
+        const active = current === p;
+        return (
+          <button
+            key={p}
+            type="button"
+            onClick={() => onChange?.(p)}
+            className={`rounded-xl border px-3.5 py-2.5 font-mono text-sm font-semibold transition ${
+              active
+                ? "border-[#183E95] bg-[#183E95] text-white shadow-sm"
+                : "border-slate-200 bg-white text-slate-700 hover:border-[#183E95]/40"
+            }`}
+          >
+            {p}
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 interface ContactPhonesEditorProps {

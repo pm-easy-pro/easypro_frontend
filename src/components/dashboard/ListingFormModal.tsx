@@ -12,7 +12,8 @@ import {
   Typography,
   message,
 } from "antd";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 
 import { PropertyImageUploader } from "@/components/property/PropertyImageUploader";
 import {
@@ -29,10 +30,16 @@ import {
   type PropertyFormValues,
 } from "@/components/dashboard/listingForm";
 import {
+  listingPhoneChoices,
+  PhoneChoiceSwitch,
+} from "@/components/profile/ContactPhonesEditor";
+import {
   createManageProperty,
   fetchFilterOptions,
   updateManageProperty,
 } from "@/lib/api";
+import { getAgentPortalUrl } from "@/lib/portals";
+import { useAuth } from "@/providers/AuthProvider";
 import type { FilterOptions, Property } from "@/types";
 
 const { Text } = Typography;
@@ -55,6 +62,7 @@ export function ListingFormModal({
   onClose,
   onSaved,
 }: ListingFormModalProps) {
+  const { user } = useAuth();
   const [form] = Form.useForm<PropertyFormValues>();
   const [options, setOptions] = useState<FilterOptions | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -68,6 +76,14 @@ export function ListingFormModal({
   const listingTypeOptions = (options?.listing_types || []).filter((item) =>
     propertyType === "land" ? item.value === "sell" : item.value === "sell" || item.value === "rent",
   );
+  const phoneChoices = useMemo(
+    () => listingPhoneChoices(user || { phone: "" }, [editing?.contact_phone]),
+    [user, editing?.contact_phone],
+  );
+  const profilePhonesHref =
+    user?.agent_profile?.agent_type === "individual"
+      ? getAgentPortalUrl("/profile")
+      : "/profile";
 
   useEffect(() => {
     if (propertyType === "land" && form.getFieldValue("listing_type") === "rent") {
@@ -96,12 +112,19 @@ export function ListingFormModal({
     fetchFilterOptions().then(setOptions).catch(() => undefined);
     setGeocodeStatus("idle");
     if (editing) {
-      form.setFieldsValue(toFormValues(editing));
+      const values = toFormValues(editing);
+      if (!values.contact_phone) {
+        values.contact_phone = listingPhoneChoices(user || { phone: "" })[0] || "";
+      }
+      form.setFieldsValue(values);
     } else {
       form.resetFields();
-      form.setFieldsValue(defaultCreateValues() as PropertyFormValues);
+      form.setFieldsValue({
+        ...defaultCreateValues(),
+        contact_phone: listingPhoneChoices(user || { phone: "" })[0] || "",
+      } as PropertyFormValues);
     }
-  }, [open, editing, form]);
+  }, [open, editing, form, user]);
 
   const handleSubmit = async () => {
     try {
@@ -299,6 +322,54 @@ export function ListingFormModal({
               label: o.label,
             }))}
           />
+        </Form.Item>
+
+        <Divider className="!my-4" />
+        <Text strong className="mb-2 block text-slate-700">
+          Холбоо барих
+        </Text>
+        <Form.Item
+          name="contact_phone"
+          label="Зар дээрх утас"
+          rules={[
+            { required: true, message: "Утасны дугаар сонгоно уу" },
+            {
+              validator: async (_, value) => {
+                const digits = String(value || "").replace(/\D/g, "");
+                if (digits.length === 8) return;
+                throw new Error("8 оронтой дугаар оруулна уу");
+              },
+            },
+          ]}
+          extra={
+            phoneChoices.length > 1 ? (
+              "Дугаар дарж солино. Нэмэлт дугаараа профайл дээрээ оруулна."
+            ) : (
+              <span>
+                Нэмэлт дугаар{" "}
+                <Link href={profilePhonesHref} className="font-medium text-[#183E95] hover:underline">
+                  профайл
+                </Link>{" "}
+                дээр нэмээд эндээс сонгоно.
+              </span>
+            )
+          }
+        >
+          {phoneChoices.length > 0 ? (
+            <PhoneChoiceSwitch options={phoneChoices} />
+          ) : (
+            <Input
+              placeholder="99112233"
+              inputMode="numeric"
+              maxLength={8}
+              onChange={(e) =>
+                form.setFieldValue(
+                  "contact_phone",
+                  e.target.value.replace(/\D/g, "").slice(0, 8),
+                )
+              }
+            />
+          )}
         </Form.Item>
 
         <Divider className="!my-4" />

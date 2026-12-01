@@ -249,6 +249,9 @@ export default function DashboardListingDetailPage() {
               <Descriptions.Item label="Талбай">{property.area_m2} м²</Descriptions.Item>
               <Descriptions.Item label="Өрөө">{property.room_count}</Descriptions.Item>
               <Descriptions.Item label="Үзсэн">{property.views_count}</Descriptions.Item>
+              <Descriptions.Item label="Зар дээрх утас">
+                {property.contact_phone || "—"}
+              </Descriptions.Item>
             </Descriptions>
 
             <Space direction="vertical" className="w-full">

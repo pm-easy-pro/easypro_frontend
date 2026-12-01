@@ -79,6 +79,7 @@ export interface PropertyFormValues {
   balcony: boolean;
   furnished: boolean;
   has_elevator: boolean;
+  contact_phone?: string;
   images?: string[];
 }
 
@@ -114,6 +115,7 @@ export function toFormValues(p: Property): PropertyFormValues {
     balcony: p.balcony,
     furnished: p.furnished,
     has_elevator: p.has_elevator,
+    contact_phone: (p.contact_phone || "").replace(/\D/g, "").slice(0, 20),
     images: p.images || [],
   };
 }
@@ -133,6 +135,7 @@ export function defaultCreateValues(): Partial<PropertyFormValues> {
     balcony: false,
     furnished: false,
     has_elevator: false,
+    contact_phone: "",
     payment_terms: [],
     images: [],
     unofficial_addresses_text: "",
@@ -177,6 +180,7 @@ export function toPayload(values: PropertyFormValues, editing: Property | null) 
     balcony: values.balcony,
     furnished: values.furnished,
     has_elevator: values.has_elevator,
+    contact_phone: String(values.contact_phone || "").replace(/\D/g, "").slice(0, 20),
     images: (values.images || []).filter(Boolean),
   };
 

@@ -65,7 +65,10 @@ import {
   getProvince,
 } from "@/lib/mongolia-locations";
 import { getSums } from "@/lib/aimag-sums";
-import { listingPhoneChoices } from "@/components/profile/ContactPhonesEditor";
+import {
+  listingPhoneChoices,
+  PhoneChoiceSwitch,
+} from "@/components/profile/ContactPhonesEditor";
 import { useAuth } from "@/providers/AuthProvider";
 import type { FilterOptions, ListingOwnerType } from "@/types";
 import axios from "axios";
@@ -435,6 +438,36 @@ function SelectCard({
   );
 }
 
+function LandObjectChoice({
+  value,
+  onChange,
+}: {
+  value?: boolean | string;
+  onChange?: (next: boolean) => void;
+}) {
+  const hasObject = value === true || value === "true";
+  return (
+    <div className="grid grid-cols-2 gap-2.5">
+      <SelectCard
+        compact
+        active={!hasObject}
+        onClick={() => onChange?.(false)}
+        icon={Trees}
+        title="Объектгүй"
+        subtitle="Зөвхөн газар"
+      />
+      <SelectCard
+        compact
+        active={hasObject}
+        onClick={() => onChange?.(true)}
+        icon={Home}
+        title="Объекттэй"
+        subtitle="Газар дээр барилгатай"
+      />
+    </div>
+  );
+}
+
 function SwitchOption({
   label,
   icon: Icon,
@@ -544,39 +577,6 @@ function FieldSection({
       </p>
       {children}
     </section>
-  );
-}
-
-function PhoneChoiceSwitch({
-  value,
-  onChange,
-  options,
-}: {
-  value?: string;
-  onChange?: (next: string) => void;
-  options: string[];
-}) {
-  const current = String(value || "").replace(/\D/g, "");
-  return (
-    <div className="flex flex-wrap gap-2">
-      {options.map((p) => {
-        const active = current === p;
-        return (
-          <button
-            key={p}
-            type="button"
-            onClick={() => onChange?.(p)}
-            className={`rounded-xl border px-3.5 py-2.5 font-mono text-sm font-semibold transition ${
-              active
-                ? "border-brand bg-brand text-white shadow-sm"
-                : "border-slate-200 bg-white text-slate-700 hover:border-brand/40"
-            }`}
-          >
-            {p}
-          </button>
-        );
-      })}
-    </div>
   );
 }
 
@@ -953,7 +953,12 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
               : ["public"]
             : ["public"],
         contact_phone: String(values.contact_phone || "").replace(/\D/g, ""),
-        has_object: isLand ? values.has_object === true || values.has_object === "true" : false,
+        has_object: isLand
+          ? values.has_object === true ||
+            values.has_object === "true" ||
+            values.has_object === 1 ||
+            values.has_object === "1"
+          : false,
       };
 
       if (isLand) {
@@ -1109,6 +1114,11 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
         value: getLandUseLabel(String(landUseType)),
       });
     }
+    reviewRows.push({
+      label: "Объект",
+      value:
+        hasObject === true || hasObject === "true" ? "Объекттэй" : "Объектгүй",
+    });
   }
 
   if (!isLand && roomCount != null && roomCount !== "") {
@@ -1777,24 +1787,15 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                             </FieldSection>
 
                             <FieldSection title="Объект">
-                              <div className="grid grid-cols-2 gap-2.5">
-                                <SelectCard
-                                  compact
-                                  active={hasObject !== true}
-                                  onClick={() => form.setFieldValue("has_object", false)}
-                                  icon={Trees}
-                                  title="Объектгүй"
-                                  subtitle="Зөвхөн газар"
-                                />
-                                <SelectCard
-                                  compact
-                                  active={hasObject === true}
-                                  onClick={() => form.setFieldValue("has_object", true)}
-                                  icon={Home}
-                                  title="Объекттэй"
-                                  subtitle="Газар дээр барилгатай"
-                                />
-                              </div>
+                              <Form.Item
+                                name="has_object"
+                                className="mb-0!"
+                                trigger="onChange"
+                                getValueFromEvent={(next: boolean) => next}
+                                valuePropName="value"
+                              >
+                                <LandObjectChoice />
+                              </Form.Item>
                             </FieldSection>
                           </>
                         ) : (
