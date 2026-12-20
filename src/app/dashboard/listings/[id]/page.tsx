@@ -29,6 +29,7 @@ import { categoryLabel } from "@/lib/property-categories";
 import { useAuth } from "@/providers/AuthProvider";
 import { portalPath, usePortal } from "@/providers/PortalProvider";
 import type { Property } from "@/types";
+import { propertyPath } from "@/lib/propertyUrl";
 
 type Row = [string, React.ReactNode];
 
@@ -203,7 +204,7 @@ export default function DashboardListingDetailPage() {
         actions={
           <>
             <Button variant="outline" size="sm" asChild>
-              <a href={`/properties/${property.id}`} target="_blank" rel="noreferrer">
+              <a href={propertyPath(property)} target="_blank" rel="noreferrer">
                 <ExternalLink /> Нийтэд харах
               </a>
             </Button>

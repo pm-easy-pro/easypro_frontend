@@ -13,6 +13,7 @@ import type { Property } from "@/types";
 import type { MapPreviewProps } from "./MapPreview";
 import { amenityPin, propertyPin } from "./markers";
 import { SATELLITE_LABELS, SATELLITE_TILES, STREET_TILES, UB_CENTER } from "./tiles";
+import { propertyPath } from "@/lib/propertyUrl";
 
 const MAX_ZOOM = 12;
 const FOCUS_MAX_ZOOM = 16;
@@ -166,7 +167,7 @@ export default function LeafletPreview({
                     {formatPrice(property.price, property.listing_type)}
                   </p>
                   <Link
-                    href={`/properties/${property.id}`}
+                    href={propertyPath(property)}
                     className="mt-2 inline-block text-xs font-semibold !text-[#183E95] hover:underline"
                   >
                     Дэлгэрэнгүй →

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 
 import { AgentCard } from "@/components/property/AgentCard";
@@ -15,21 +15,27 @@ import { PropertySpecifications } from "@/components/property/PropertySpecificat
 import { PropertyViewTracker } from "@/components/property/PropertyViewTracker";
 import { RelatedProperties } from "@/components/property/RelatedProperties";
 import { fetchProperty } from "@/lib/api";
+import { propertyPath } from "@/lib/propertyUrl";
 
 interface PageProps {
-  params: Promise<{ id: string }>;
+  params: Promise<{ slug: string }>;
 }
 
 export const dynamic = "force-dynamic";
 
 export default async function PropertyDetailPage({ params }: PageProps) {
-  const { id } = await params;
+  const { slug } = await params;
 
   let property;
   try {
-    property = await fetchProperty(id);
+    property = await fetchProperty(slug);
   } catch {
     notFound();
+  }
+
+  // Old numeric links (/properties/123) and stale titles redirect to the canonical slug URL.
+  if (property.slug && decodeURIComponent(slug) !== property.slug) {
+    permanentRedirect(propertyPath(property));
   }
 
   const locationLabel =
