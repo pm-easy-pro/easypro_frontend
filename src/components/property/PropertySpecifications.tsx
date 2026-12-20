@@ -4,6 +4,7 @@ import {
   Building2,
   Calendar,
   Car,
+  Check,
   Compass,
   Droplets,
   FileText,
@@ -17,10 +18,11 @@ import {
   TrendingUp,
   Trees,
   Wind,
+  X,
   Zap,
 } from "lucide-react";
 
-import { formatArea, formatFloor, formatYesNo } from "@/lib/format";
+import { formatArea, formatFloor, formatFloorLevel } from "@/lib/format";
 import {
   getLandRightLabel,
   getLandUseLabel,
@@ -36,6 +38,7 @@ import {
   getCategorySpec,
   showsRoomCount,
   specDisplaySections,
+  specFieldLabel,
 } from "@/lib/category-specs";
 import type { Property } from "@/types";
 
@@ -55,6 +58,22 @@ function SpecRow({ icon: Icon, label, value }: SpecItem) {
       <Icon className="h-4 w-4 shrink-0 text-[#183E95]/70" aria-hidden />
       <dt className="w-36 shrink-0 text-sm text-slate-500 sm:w-40">{label}</dt>
       <dd className="min-w-0 flex-1 text-sm font-semibold text-slate-900">{value}</dd>
+    </div>
+  );
+}
+
+function ChipList({ chips }: { chips: string[] }) {
+  return (
+    <div className="flex flex-wrap gap-1.5 pt-0.5">
+      {chips.map((chip) => (
+        <span
+          key={chip}
+          className="inline-flex items-center gap-1 rounded-lg bg-[#183E95]/[0.06] px-2.5 py-1 text-[13px] font-medium text-[#183E95]"
+        >
+          <Check className="h-3.5 w-3.5" aria-hidden />
+          {chip}
+        </span>
+      ))}
     </div>
   );
 }
@@ -141,7 +160,12 @@ function CategorySpecsBlock({ property }: { property: Property }) {
           </h3>
           <dl>
             {section.rows.map((row) => (
-              <SpecRow key={row.label} icon={LayoutGrid} label={row.label} value={row.value} />
+              <SpecRow
+                key={row.label}
+                icon={LayoutGrid}
+                label={row.label}
+                value={row.chips ? <ChipList chips={row.chips} /> : row.value}
+              />
             ))}
           </dl>
         </section>
@@ -197,11 +221,6 @@ export function PropertySpecifications({ property }: PropertySpecificationsProps
           property.land_use_type_display ||
           getLandUseLabel(property.land_use_type) ||
           null,
-      },
-      {
-        icon: LayoutGrid,
-        label: "Төрөл",
-        value: property.property_type_display,
       },
     ];
 
@@ -285,29 +304,34 @@ export function PropertySpecifications({ property }: PropertySpecificationsProps
     );
   }
 
+  const type = property.property_type;
+  const floorValue =
+    property.floor != null
+      ? property.total_floor
+        ? `${formatFloorLevel(property.floor)}${property.floor > 0 ? "-р" : ""} давхар · нийт ${property.total_floor}`
+        : floorLabel
+      : null;
+
   const buildingItems: SpecItem[] = [
-    {
-      icon: Layers,
-      label: "Давхар байрлал",
-      value: floorLabel
-        ? isApartment && property.total_floor
-          ? `${property.floor}-р давхар · нийт ${property.total_floor}`
-          : floorLabel
-        : null,
-    },
+    floorValue
+      ? {
+          icon: Layers,
+          label: specFieldLabel(type, "floor", "Давхар байрлал"),
+          value: floorValue,
+        }
+      : {
+          icon: Layers,
+          label: specFieldLabel(type, "total_floor", "Давхрын тоо"),
+          value: property.total_floor ? `${property.total_floor} давхар` : null,
+        },
     {
       icon: Building2,
-      label: "Барилгын төрөл",
+      label: specFieldLabel(type, "building_type", "Барилгын төрөл"),
       value: property.building_type || null,
     },
     {
-      icon: LayoutGrid,
-      label: "Үл хөдлөх төрөл",
-      value: property.property_type_display,
-    },
-    {
       icon: Calendar,
-      label: "Баригдсан он",
+      label: specFieldLabel(type, "year_built", "Баригдсан он"),
       value: property.year_built ? `${property.year_built} он` : null,
     },
     {
@@ -348,27 +372,11 @@ export function PropertySpecifications({ property }: PropertySpecificationsProps
     },
   ];
 
-  const amenityItems: SpecItem[] = [
-    {
-      icon: ArrowUpDown,
-      label: "Лифт",
-      value: formatYesNo(property.has_elevator),
-    },
-    {
-      icon: Car,
-      label: "Гараж",
-      value: formatYesNo(property.garage),
-    },
-    {
-      icon: Building2,
-      label: "Тагт",
-      value: formatYesNo(property.balcony),
-    },
-    {
-      icon: Sofa,
-      label: "Тавилгатай",
-      value: formatYesNo(property.furnished),
-    },
+  const amenities = [
+    { icon: ArrowUpDown, label: "Лифт", on: property.has_elevator },
+    { icon: Car, label: "Гараж", on: property.garage },
+    { icon: Building2, label: "Тагт", on: property.balcony },
+    { icon: Sofa, label: "Тавилгатай", on: property.furnished },
   ];
 
   return (
@@ -380,18 +388,42 @@ export function PropertySpecifications({ property }: PropertySpecificationsProps
         </p>
       </div>
       <div className="space-y-8">
-        <SpecSection title="Барилга" items={buildingItems} />
         {categorySpec ? (
           <>
-            <SpecSection title="Талбай" items={unitItems} />
+            <SpecSection title="Ерөнхий" items={[...unitItems, ...buildingItems]} />
             <CategorySpecsBlock property={property} />
           </>
         ) : (
           <>
+            <SpecSection title="Барилга" items={buildingItems} />
             {(isApartment || property.window_count || (property.view_directions?.length ?? 0) > 0) && (
               <SpecSection title="Орон сууц" items={unitItems} />
             )}
-            <SpecSection title="Тохь тух" items={amenityItems} />
+            <section>
+              <h3 className="mb-3 text-xs font-bold uppercase tracking-[0.14em] text-slate-400">
+                Тохь тух
+              </h3>
+              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {amenities.map(({ icon: Icon, label, on }) => (
+                  <li
+                    key={label}
+                    className={
+                      on
+                        ? "flex items-center gap-2 rounded-xl border border-[#183E95]/15 bg-[#183E95]/[0.05] px-3 py-2.5 text-sm font-semibold text-slate-900"
+                        : "flex items-center gap-2 rounded-xl border border-slate-200/80 px-3 py-2.5 text-sm text-slate-400"
+                    }
+                  >
+                    <Icon className={on ? "h-4 w-4 text-[#183E95]" : "h-4 w-4"} aria-hidden />
+                    <span className="flex-1">{label}</span>
+                    {on ? (
+                      <Check className="h-4 w-4 text-emerald-600" aria-label="Байгаа" />
+                    ) : (
+                      <X className="h-4 w-4" aria-label="Байхгүй" />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
           </>
         )}
       </div>

@@ -39,10 +39,18 @@ export function formatDistrict(district: string) {
   return DISTRICT_LABELS[district] || district;
 }
 
+/** Давхрын дугаар: -1 → B1, 0 → Цокол */
+export function formatFloorLevel(floor: number) {
+  if (floor < 0) return `B${Math.abs(floor)}`;
+  if (floor === 0) return "Цокол";
+  return `${floor}`;
+}
+
 export function formatFloor(floor?: number | null, totalFloor?: number | null) {
   if (floor == null) return null;
-  if (totalFloor) return `${floor}/${totalFloor}`;
-  return `${floor}`;
+  const level = formatFloorLevel(floor);
+  if (totalFloor) return `${level}/${totalFloor}`;
+  return level;
 }
 
 export function formatYesNo(value: boolean) {

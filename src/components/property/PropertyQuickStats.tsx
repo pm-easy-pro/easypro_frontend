@@ -1,89 +1,98 @@
-import { Bath, BedDouble, Calendar, FileText, Layers, Maximize2, ScrollText, Trees } from "lucide-react";
+import {
+  Bath,
+  BedDouble,
+  Building2,
+  Calendar,
+  CalendarClock,
+  DoorOpen,
+  FileText,
+  Layers,
+  LayoutGrid,
+  Maximize2,
+  Paintbrush,
+  ScrollText,
+  Shapes,
+  Star,
+  Tag,
+  TrendingUp,
+  Trees,
+  Users,
+  Warehouse,
+} from "lucide-react";
 
-import { formatArea, formatFloor, isLandProperty } from "@/lib/format";
-import { getLandRightLabel, getLandUseLabel, landRightNeedsContract } from "@/lib/land-options";
-import { showsRoomCount } from "@/lib/category-specs";
+import { getPropertyHighlights, type HighlightKey } from "@/lib/property-highlights";
 import type { Property } from "@/types";
+
+const ICONS: Record<HighlightKey, React.ComponentType<{ className?: string }>> = {
+  kind: Shapes,
+  rooms: BedDouble,
+  area: Maximize2,
+  landArea: Trees,
+  usableArea: LayoutGrid,
+  floor: Layers,
+  floors: Building2,
+  year: Calendar,
+  bath: Bath,
+  pricePerM2: Tag,
+  entrance: DoorOpen,
+  renovation: Paintbrush,
+  capacity: Users,
+  officeClass: Star,
+  yield: TrendingUp,
+  landRight: FileText,
+  landUse: Trees,
+  contract: CalendarClock,
+  parcel: ScrollText,
+  object: Warehouse,
+};
 
 interface PropertyQuickStatsProps {
   property: Property;
 }
 
 export function PropertyQuickStats({ property }: PropertyQuickStatsProps) {
-  const floorLabel = formatFloor(property.floor, property.total_floor);
-  const isLand = isLandProperty(property);
-
-  const items = isLand
-    ? [
-        { icon: Maximize2, label: "Талбай", value: formatArea(property.area_m2) },
-        property.parcel_number
-          ? { icon: ScrollText, label: "Нэгж талбар", value: property.parcel_number }
-          : null,
-        property.land_right_type
-          ? {
-              icon: FileText,
-              label: "Эрхийн төрөл",
-              value:
-                property.land_right_type === "ownership"
-                  ? "Өмчлөх"
-                  : property.land_right_type_display || getLandRightLabel(property.land_right_type),
-            }
-          : null,
-        landRightNeedsContract(property.land_right_type) &&
-        (property.land_contract_start || property.land_contract_end)
-          ? {
-              icon: Calendar,
-              label: "Гэрээ",
-              value: [property.land_contract_start, property.land_contract_end]
-                .filter(Boolean)
-                .join(" → "),
-            }
-          : null,
-        property.land_use_type
-          ? {
-              icon: Trees,
-              label: "Ашиглалт",
-              value: property.land_use_type_display || getLandUseLabel(property.land_use_type),
-            }
-          : null,
-      ]
-    : [
-        showsRoomCount(property.property_type)
-          ? { icon: BedDouble, label: "Өрөө", value: `${property.room_count}` }
-          : null,
-        { icon: Maximize2, label: "Талбай", value: formatArea(property.area_m2) },
-        floorLabel ? { icon: Layers, label: "Давхар", value: floorLabel } : null,
-        property.bathroom_count != null
-          ? { icon: Bath, label: "Угаалга", value: `${property.bathroom_count}` }
-          : null,
-        property.year_built
-          ? { icon: Calendar, label: "Он", value: `${property.year_built}` }
-          : null,
-      ];
-
-  const visible = items.filter(Boolean) as {
-    icon: typeof BedDouble;
-    label: string;
-    value: string;
-  }[];
-
-  if (!visible.length) return null;
+  const items = getPropertyHighlights(property);
+  if (!items.length) return null;
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
-      <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 sm:grid-cols-3 lg:grid-cols-5 lg:divide-y-0">
-        {visible.map(({ icon: Icon, label, value }) => (
-          <div key={label} className="flex items-center gap-3 px-4 py-3.5 sm:px-5 sm:py-4">
-            <Icon className="h-5 w-5 shrink-0 text-[#183E95]" aria-hidden />
-            <div className="min-w-0">
-              <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
-                {label}
-              </p>
-              <p className="truncate text-base font-semibold text-slate-900">{value}</p>
+    <section aria-label="Товч мэдээлэл">
+      <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
+        {items.map(({ key, label, value, accent }) => {
+          const Icon = ICONS[key];
+          return (
+            <div
+              key={key}
+              className={
+                accent
+                  ? "flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-3 sm:px-4"
+                  : "flex items-center gap-3 rounded-xl border border-slate-200/80 bg-white px-3.5 py-3 sm:px-4"
+              }
+            >
+              <span
+                className={
+                  accent
+                    ? "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700"
+                    : "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#183E95]/[0.07] text-[#183E95]"
+                }
+              >
+                <Icon className="h-[18px] w-[18px]" aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <dt className="text-xs leading-tight text-slate-500">{label}</dt>
+                <dd
+                  className={
+                    accent
+                      ? "break-words text-[15px] font-semibold leading-snug text-emerald-800"
+                      : "break-words text-[15px] font-semibold leading-snug text-slate-900"
+                  }
+                >
+                  {value}
+                </dd>
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
-    </div>
+          );
+        })}
+      </dl>
+    </section>
   );
 }
