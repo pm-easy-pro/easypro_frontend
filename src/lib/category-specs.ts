@@ -580,7 +580,7 @@ export function formatSpecValue(field: SpecField, value: unknown): string | null
   }
 }
 
-export type SpecDisplayRow = { label: string; value: string };
+export type SpecDisplayRow = { label: string; value: string; chips?: string[] };
 export type SpecDisplaySection = { title: string; rows: SpecDisplayRow[] };
 
 /**
@@ -598,8 +598,15 @@ export function specDisplaySections(
     const rows: SpecDisplayRow[] = [];
     for (const field of section.fields) {
       if (field.column) continue;
-      const value = formatSpecValue(field, specs[field.name]);
-      if (value) rows.push({ label: field.label, value });
+      const raw = specs[field.name];
+      const value = formatSpecValue(field, raw);
+      if (!value) continue;
+      if (field.type === "multi") {
+        const chips = (Array.isArray(raw) ? raw : [raw]).map((v) => optionLabel(field.options, v));
+        rows.push({ label: field.label, value, chips });
+      } else {
+        rows.push({ label: field.label, value });
+      }
     }
     if (rows.length) sections.push({ title: section.title, rows });
   }
@@ -635,4 +642,38 @@ export function specKindLabel(
     }
   }
   return null;
+}
+
+/** Ангиллын схемээс нэг талбарыг нэрээр нь олно. */
+export function findSpecField(
+  propertyType: string | undefined,
+  name: string,
+): SpecField | undefined {
+  const spec = getCategorySpec(propertyType);
+  if (!spec) return undefined;
+  for (const section of spec.sections) {
+    const field = section.fields.find((f) => f.name === name);
+    if (field) return field;
+  }
+  return undefined;
+}
+
+/** Схемд байгаа талбарын шошго (жишээ: year_built → «Ашиглалтад орсон он»). */
+export function specFieldLabel(
+  propertyType: string | undefined,
+  name: string,
+  fallback: string,
+): string {
+  return findSpecField(propertyType, name)?.label ?? fallback;
+}
+
+/** specs доторх нэг утгыг хүнд уншигдах текст болгоно. */
+export function specValue(
+  propertyType: string | undefined,
+  specs: Record<string, unknown> | null | undefined,
+  name: string,
+): string | null {
+  const field = findSpecField(propertyType, name);
+  if (!field || !specs) return null;
+  return formatSpecValue(field, specs[name]);
 }

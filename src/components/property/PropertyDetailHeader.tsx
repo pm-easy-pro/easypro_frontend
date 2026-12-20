@@ -1,6 +1,8 @@
 import { Eye, MapPin, ShieldCheck, Star } from "lucide-react";
 
+import { specKindLabel } from "@/lib/category-specs";
 import { formatDistrict, formatPrice, formatTimeAgo } from "@/lib/format";
+import { headerConditionLabel } from "@/lib/property-highlights";
 import type { Property } from "@/types";
 
 interface PropertyDetailHeaderProps {
@@ -8,16 +10,24 @@ interface PropertyDetailHeaderProps {
 }
 
 export function PropertyDetailHeader({ property }: PropertyDetailHeaderProps) {
+  const kindLabel = specKindLabel(property.property_type, property.specs);
+  const conditionLabel = headerConditionLabel(property);
   return (
     <header className="space-y-4">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="font-semibold text-[#183E95]">{property.listing_type_display}</span>
         <span className="text-slate-300">·</span>
         <span className="text-slate-600">{property.property_type_display}</span>
-        {property.property_type !== "land" && property.condition_display ? (
+        {kindLabel ? (
           <>
             <span className="text-slate-300">·</span>
-            <span className="text-slate-600">{property.condition_display}</span>
+            <span className="text-slate-600">{kindLabel}</span>
+          </>
+        ) : null}
+        {conditionLabel ? (
+          <>
+            <span className="text-slate-300">·</span>
+            <span className="text-slate-600">{conditionLabel}</span>
           </>
         ) : null}
         {property.is_vip ? (
