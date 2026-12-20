@@ -2,9 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Eye, FileText, Plus, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 
 import { ListingFormModal } from "@/components/dashboard/ListingFormModal";
 import { formatListingPrice, listingCoverUrl, LISTING_STATUS_OPTIONS } from "@/components/dashboard/listingForm";
@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
 import { getPostPropertyHref } from "@/lib/auth-routes";
 import { fetchManageProperties, updateManageProperty } from "@/lib/api";
-import { categoryShortLabel, PROPERTY_CATEGORIES } from "@/lib/property-categories";
+import { categoryLabel, categoryShortLabel, PROPERTY_CATEGORIES } from "@/lib/property-categories";
 import { useAuth } from "@/providers/AuthProvider";
 import { portalPath, usePortal } from "@/providers/PortalProvider";
 import type { Property } from "@/types";
@@ -31,7 +31,21 @@ const LISTING_TYPE_OPTIONS = [
 ];
 
 export default function DashboardListingsPage() {
+  return (
+    <Suspense fallback={null}>
+      <ListingsView />
+    </Suspense>
+  );
+}
+
+function ListingsView() {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  // Цэсний дэд холбоосоор ирэх шүүлтүүр: ?type=, ?internal=1, ?older=30
+  const propertyType = searchParams.get("type") || undefined;
+  const internalOnly = searchParams.get("internal") === "1";
+  const olderThan = Number(searchParams.get("older")) || undefined;
   const { user } = useAuth();
   const portal = usePortal();
   const isStaff = Boolean(user?.is_staff);
@@ -39,12 +53,15 @@ export default function DashboardListingsPage() {
 
   const [listings, setListings] = useState<Property[]>([]);
   const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
+  // Цэсээр шүүлтүүр солигдоход хуудсыг 1 рүү буцаана.
+  const viewKey = `${propertyType}|${internalOnly}|${olderThan}`;
+  const [pageState, setPageState] = useState({ key: viewKey, page: 1 });
+  const page = pageState.key === viewKey ? pageState.page : 1;
+  const setPage = useCallback((p: number) => setPageState({ key: viewKey, page: p }), [viewKey]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<string>();
   const [listingType, setListingType] = useState<string>();
-  const [propertyType, setPropertyType] = useState<string>();
   const [createOpen, setCreateOpen] = useState(false);
   const [savingId, setSavingId] = useState<number | null>(null);
 
@@ -60,6 +77,8 @@ export default function DashboardListingsPage() {
         status,
         listing_type: listingType,
         property_type: propertyType,
+        internal: internalOnly || undefined,
+        older_than_days: olderThan,
       });
       setListings(data.results);
       setTotal(data.count);
@@ -68,7 +87,7 @@ export default function DashboardListingsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, query, status, listingType, propertyType]);
+  }, [page, query, status, listingType, propertyType, internalOnly, olderThan]);
 
   useEffect(() => {
     if (user) void load();
@@ -183,7 +202,15 @@ export default function DashboardListingsPage() {
   return (
     <div>
       <PageHeader
-        title="Зарууд"
+        title={
+          internalOnly
+            ? "Дотоод зарууд"
+            : olderThan
+              ? "1 сараас дээш болсон зарууд"
+              : propertyType
+                ? `Зарууд · ${categoryLabel(propertyType)}`
+                : "Зарууд"
+        }
         description={
           isStaff
             ? "Платформын бүх зар"
@@ -222,7 +249,14 @@ export default function DashboardListingsPage() {
             <FilterSelect
               placeholder="Ангилал"
               value={propertyType}
-              onChange={resetPage(setPropertyType)}
+              onChange={(v) => {
+                setPage(1);
+                const next = new URLSearchParams(searchParams.toString());
+                if (v) next.set("type", v);
+                else next.delete("type");
+                const qs = next.toString();
+                router.replace(qs ? `${pathname}?${qs}` : pathname);
+              }}
               options={PROPERTY_CATEGORIES.map(({ value, label }) => ({ value, label }))}
             />
             <FilterSelect
