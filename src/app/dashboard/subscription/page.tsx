@@ -1,22 +1,17 @@
 "use client";
 
-import { CheckOutlined, CrownOutlined } from "@ant-design/icons";
-import {
-  Button,
-  Card,
-  Col,
-  message,
-  Modal,
-  Progress,
-  Row,
-  Spin,
-  Table,
-  Tag,
-  Typography,
-} from "antd";
-import type { ColumnsType } from "antd/es/table";
+import { Check, Crown, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
+import { ConfirmButton } from "@/components/erp/ConfirmButton";
+import { DataTable, type Column } from "@/components/erp/DataTable";
+import { Meter } from "@/components/erp/Meter";
+import { PageHeader } from "@/components/erp/PageHeader";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "@/components/ui/sonner";
 import {
   cancelSubscription,
   fetchMySubscription,
@@ -24,20 +19,32 @@ import {
   fetchSubscriptionPackages,
   subscribeToPackage,
 } from "@/lib/api";
-import { BRAND_COLOR } from "@/lib/theme";
-import type { Subscription, SubscriptionPackage, SubscriptionUsage } from "@/types";
+import { apiErrorMessage, cn } from "@/lib/utils";
+import type {
+  Subscription,
+  SubscriptionPackage,
+  SubscriptionUsage,
+} from "@/types";
 
-const { Title, Text, Paragraph } = Typography;
+const formatPrice = (value: string | number) =>
+  `${Number(value).toLocaleString("mn-MN")}₮`;
+const fmtDate = (v: string) => new Date(v).toLocaleDateString("mn-MN");
 
-function formatPrice(value: string | number) {
-  return `${Number(value).toLocaleString("mn-MN")}₮`;
-}
+const STATUS_VARIANT: Record<
+  string,
+  "success" | "info" | "muted" | "destructive"
+> = {
+  active: "success",
+  trial: "info",
+  cancelled: "muted",
+  expired: "destructive",
+};
 
 export default function DashboardSubscriptionPage() {
   const [packages, setPackages] = useState<SubscriptionPackage[]>([]);
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [usage, setUsage] = useState<SubscriptionUsage | null>(null);
-  const [agentType, setAgentType] = useState<string>("");
+  const [agentType, setAgentType] = useState("");
   const [loading, setLoading] = useState(true);
   const [subscribing, setSubscribing] = useState<number | null>(null);
   const [history, setHistory] = useState<Subscription[]>([]);
@@ -53,254 +60,253 @@ export default function DashboardSubscriptionPage() {
       setUsage(subData.usage);
       setAgentType(subData.agent_type);
       setHistory(historyData.results);
-      const pkgs = await fetchSubscriptionPackages(subData.agent_type);
-      setPackages(pkgs);
+      setPackages(await fetchSubscriptionPackages(subData.agent_type));
     } catch {
-      message.error("Захиалгын мэдээлэл ачаалахад алдаа гарлаа");
+      toast.error("Захиалгын мэдээлэл ачаалахад алдаа гарлаа");
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
-  const handleSubscribe = async (packageId: number, packageName: string) => {
-    Modal.confirm({
-      title: "Багц идэвхжүүлэх",
-      content: `«${packageName}» багцыг идэвхжүүлэх үү?`,
-      okText: "Тийм",
-      cancelText: "Үгүй",
-      onOk: async () => {
-        setSubscribing(packageId);
-        try {
-          const result = await subscribeToPackage(packageId);
-          message.success(result.message);
-          await load();
-        } catch (err: unknown) {
-          const msg =
-            (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
-            "Алдаа гарлаа";
-          message.error(typeof msg === "string" ? msg : "Алдаа гарлаа");
-        } finally {
-          setSubscribing(null);
-        }
-      },
-    });
+  const handleSubscribe = async (pkg: SubscriptionPackage) => {
+    setSubscribing(pkg.id);
+    try {
+      const result = await subscribeToPackage(pkg.id);
+      toast.success(result.message);
+      await load();
+    } catch (err) {
+      toast.error(apiErrorMessage(err));
+    } finally {
+      setSubscribing(null);
+    }
   };
 
-  const handleCancel = () => {
-    Modal.confirm({
-      title: "Захиалга цуцлах",
-      content: "Та захиалгаа цуцлахдаа итгэлтэй байна уу?",
-      okText: "Цуцлах",
-      okType: "danger",
-      cancelText: "Болих",
-      onOk: async () => {
-        try {
-          const result = await cancelSubscription();
-          message.success(result.message);
-          await load();
-        } catch {
-          message.error("Цуцлахад алдаа гарлаа");
-        }
-      },
-    });
+  const handleCancel = async () => {
+    try {
+      const result = await cancelSubscription();
+      toast.success(result.message);
+      await load();
+    } catch {
+      toast.error("Цуцлахад алдаа гарлаа");
+    }
   };
 
-  if (loading) {
-    return (
-      <div className="flex min-h-[400px] items-center justify-center">
-        <Spin size="large" />
-      </div>
-    );
-  }
-
-  const isOrg = agentType === "organization";
-  const listingsPercent = usage
-    ? Math.min(100, Math.round((usage.listings_count / Math.max(usage.max_listings, 1)) * 100))
-    : 0;
-
-  const statusColor: Record<string, string> = {
-    active: "green",
-    trial: "blue",
-    cancelled: "default",
-    expired: "red",
-  };
-
-  const historyColumns: ColumnsType<Subscription> = [
+  const historyColumns: Column<Subscription>[] = [
     {
-      title: "Багц",
       key: "package",
-      render: (_, record) => record.package.name,
+      header: "Багц",
+      cell: (r) => <span className="font-medium">{r.package.name}</span>,
     },
     {
-      title: "Үнэ",
       key: "price",
-      render: (_, record) => formatPrice(record.package.price),
-    },
-    {
-      title: "Төлөв",
-      dataIndex: "status",
-      key: "status",
-      render: (status: string, record) => (
-        <Tag color={statusColor[status] ?? "default"}>{record.status_display}</Tag>
+      header: "Үнэ",
+      align: "right",
+      cell: (r) => (
+        <span className="tabular-nums">{formatPrice(r.package.price)}</span>
       ),
     },
     {
-      title: "Эхэлсэн",
-      dataIndex: "started_at",
+      key: "status",
+      header: "Төлөв",
+      cell: (r) => (
+        <Badge variant={STATUS_VARIANT[r.status] ?? "muted"}>
+          {r.status_display}
+        </Badge>
+      ),
+    },
+    {
       key: "started",
-      render: (date: string) => new Date(date).toLocaleDateString("mn-MN"),
+      header: "Эхэлсэн",
+      cell: (r) => (
+        <span className="tabular-nums">{fmtDate(r.started_at)}</span>
+      ),
     },
     {
-      title: "Дуусах",
-      dataIndex: "expires_at",
       key: "expires",
-      render: (date: string) => new Date(date).toLocaleDateString("mn-MN"),
+      header: "Дуусах",
+      cell: (r) => (
+        <span className="tabular-nums">{fmtDate(r.expires_at)}</span>
+      ),
     },
     {
-      title: "Авто сунгалт",
-      dataIndex: "auto_renew",
-      key: "auto_renew",
-      render: (val: boolean) => (val ? "Тийм" : "Үгүй"),
+      key: "renew",
+      header: "Авто сунгалт",
+      cell: (r) => (r.auto_renew ? "Тийм" : "Үгүй"),
     },
   ];
 
+  const isOrg = agentType === "organization";
+
   return (
-    <div className="space-y-6">
-      <div>
-        <Title level={3} className="!mb-1">
-          Захиалга
-        </Title>
-        <Paragraph type="secondary" className="!mb-0">
-          {isOrg ? "Байгууллагын" : "Агентийн"} багц сонгоод удирдана уу
-        </Paragraph>
-      </div>
+    <div className="space-y-3">
+      <PageHeader
+        title="Захиалга"
+        description={`${isOrg ? "Байгууллагын" : "Агентийн"} багц сонгох, удирдах`}
+      />
 
-      {subscription && usage && (
-        <Card className="shadow-sm" style={{ borderColor: BRAND_COLOR }}>
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <Title level={4} className="!mb-0">
+      {loading ? (
+        <Skeleton className="h-28 w-full" />
+      ) : subscription && usage ? (
+        <Card className="border-primary/40">
+          <CardContent className="flex flex-wrap items-start gap-4 py-3">
+            <div className="min-w-48 flex-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <p className="text-base font-semibold">
                   {subscription.package.name}
-                </Title>
-                <Tag color="green">{subscription.status_display}</Tag>
-                {subscription.package.is_popular && <Tag color="gold">Түгээмэл</Tag>}
+                </p>
+                <Badge
+                  variant={STATUS_VARIANT[subscription.status] ?? "success"}
+                >
+                  {subscription.status_display}
+                </Badge>
+                {subscription.package.is_popular ? (
+                  <Badge variant="warning">Түгээмэл</Badge>
+                ) : null}
               </div>
-              <Text type="secondary">
-                {formatPrice(subscription.package.price)} / {subscription.package.billing_period_display} ·{" "}
+              <p className="text-xs text-muted-foreground">
+                {formatPrice(subscription.package.price)} /{" "}
+                {subscription.package.billing_period_display} ·{" "}
                 {subscription.days_remaining} хоног үлдсэн
-              </Text>
+              </p>
             </div>
-            <Button danger onClick={handleCancel}>
-              Захиалга цуцлах
-            </Button>
-          </div>
-          <Row gutter={24} className="mt-6">
-            <Col xs={24} md={12}>
-              <div className="mb-1 flex justify-between text-sm">
-                <span>Зарын хязгаар</span>
-                <span>
-                  {usage.listings_count} / {usage.max_listings}
-                </span>
-              </div>
-              <Progress percent={listingsPercent} strokeColor={BRAND_COLOR} />
-            </Col>
-            {usage.max_vip_listings > 0 && (
-              <Col xs={24} md={12}>
-                <div className="mb-1 flex justify-between text-sm">
-                  <span>
-                    <CrownOutlined className="mr-1 text-amber-500" />
-                    VIP зар
-                  </span>
-                  <span>
-                    {usage.vip_listings_count} / {usage.max_vip_listings}
-                  </span>
-                </div>
-                <Progress
-                  percent={Math.min(
-                    100,
-                    Math.round(
-                      (usage.vip_listings_count / Math.max(usage.max_vip_listings, 1)) * 100,
-                    ),
-                  )}
-                  strokeColor="#d4a017"
+            <div className="grid min-w-64 flex-[2] gap-2 sm:grid-cols-2">
+              <Meter
+                label="Зарын хязгаар"
+                used={usage.listings_count}
+                max={usage.max_listings}
+              />
+              {usage.max_vip_listings > 0 ? (
+                <Meter
+                  label={
+                    <span className="inline-flex items-center gap-1">
+                      <Crown className="size-3 text-amber-500" /> VIP зар
+                    </span>
+                  }
+                  used={usage.vip_listings_count}
+                  max={usage.max_vip_listings}
+                  barClassName="bg-amber-400"
                 />
-              </Col>
-            )}
-          </Row>
+              ) : null}
+            </div>
+            <ConfirmButton
+              title="Захиалга цуцлах"
+              description="Та захиалгаа цуцлахдаа итгэлтэй байна уу?"
+              confirmLabel="Цуцлах"
+              destructive
+              onConfirm={handleCancel}
+            >
+              <Button size="sm" variant="outline" className="text-destructive">
+                Захиалга цуцлах
+              </Button>
+            </ConfirmButton>
+          </CardContent>
         </Card>
-      )}
+      ) : null}
 
       <div>
-        <Title level={4} className="!mb-4">
+        <h2 className="mb-2 text-sm font-semibold">
           {subscription ? "Багц солих" : "Багц сонгох"}
-        </Title>
-        <Row gutter={[16, 16]}>
-          {packages.map((pkg) => {
-            const isCurrent = subscription?.package.id === pkg.id;
-            return (
-              <Col xs={24} md={12} lg={8} key={pkg.id}>
+        </h2>
+        {loading ? (
+          <div className="grid gap-2 md:grid-cols-3">
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} className="h-56" />
+            ))}
+          </div>
+        ) : packages.length === 0 ? (
+          <p className="rounded-lg border border-dashed bg-card px-3 py-6 text-center text-sm text-muted-foreground">
+            Одоогоор сонгох багц алга.
+          </p>
+        ) : (
+          <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {packages.map((pkg) => {
+              const isCurrent = subscription?.package.id === pkg.id;
+              return (
                 <Card
-                  className={`h-full shadow-sm transition hover:shadow-md ${
-                    pkg.is_popular ? "ring-2 ring-amber-400" : ""
-                  }`}
-                  style={isCurrent ? { borderColor: BRAND_COLOR, borderWidth: 2 } : undefined}
-                >
-                  {pkg.is_popular && (
-                    <Tag color="gold" className="mb-2">
-                      Түгээмэл
-                    </Tag>
+                  key={pkg.id}
+                  className={cn(
+                    "flex flex-col",
+                    isCurrent && "border-primary ring-1 ring-primary",
+                    pkg.is_popular && !isCurrent && "border-amber-300",
                   )}
-                  <Title level={4}>{pkg.name}</Title>
-                  <div className="mb-2">
-                    <span className="text-3xl font-bold" style={{ color: BRAND_COLOR }}>
-                      {formatPrice(pkg.price)}
-                    </span>
-                    <Text type="secondary" className="ml-1">
-                      / {pkg.billing_period_display}
-                    </Text>
-                  </div>
-                  <Paragraph type="secondary" className="text-sm">
-                    {pkg.description}
-                  </Paragraph>
-                  <ul className="mb-6 space-y-2">
-                    {pkg.features.map((feature) => (
-                      <li key={feature} className="flex items-start gap-2 text-sm">
-                        <CheckOutlined className="mt-0.5 text-green-500" />
-                        <span>{feature}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <Button
-                    type={pkg.is_popular ? "primary" : "default"}
-                    block
-                    size="large"
-                    disabled={isCurrent}
-                    loading={subscribing === pkg.id}
-                    onClick={() => handleSubscribe(pkg.id, pkg.name)}
-                  >
-                    {isCurrent ? "Одоогийн багц" : "Сонгох"}
-                  </Button>
+                >
+                  <CardHeader className="flex-col items-stretch gap-1 border-b-0 pb-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <CardTitle>{pkg.name}</CardTitle>
+                      {pkg.is_popular ? (
+                        <Badge variant="warning">Түгээмэл</Badge>
+                      ) : null}
+                    </div>
+                    <p>
+                      <span className="text-xl font-bold text-primary tabular-nums">
+                        {formatPrice(pkg.price)}
+                      </span>
+                      <span className="ml-1 text-xs text-muted-foreground">
+                        / {pkg.billing_period_display}
+                      </span>
+                    </p>
+                  </CardHeader>
+                  <CardContent className="flex flex-1 flex-col gap-2 pt-0">
+                    {pkg.description ? (
+                      <p className="text-xs text-muted-foreground">
+                        {pkg.description}
+                      </p>
+                    ) : null}
+                    <ul className="flex-1 space-y-1">
+                      {pkg.features.map((f) => (
+                        <li
+                          key={f}
+                          className="flex items-start gap-1.5 text-xs"
+                        >
+                          <Check className="mt-0.5 size-3.5 shrink-0 text-emerald-600" />
+                          <span>{f}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    {isCurrent ? (
+                      <Button size="sm" variant="secondary" disabled>
+                        Одоогийн багц
+                      </Button>
+                    ) : (
+                      <ConfirmButton
+                        title="Багц идэвхжүүлэх"
+                        description={`«${pkg.name}» багцыг идэвхжүүлэх үү?`}
+                        onConfirm={() => handleSubscribe(pkg)}
+                      >
+                        <Button
+                          size="sm"
+                          variant={pkg.is_popular ? "default" : "outline"}
+                          disabled={subscribing !== null}
+                        >
+                          {subscribing === pkg.id ? (
+                            <Loader2 className="animate-spin" />
+                          ) : null}
+                          Сонгох
+                        </Button>
+                      </ConfirmButton>
+                    )}
+                  </CardContent>
                 </Card>
-              </Col>
-            );
-          })}
-        </Row>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      <Card title="Захиалгын түүх" className="shadow-sm">
-        <Table
+      <div>
+        <h2 className="mb-2 text-sm font-semibold">Захиалгын түүх</h2>
+        <DataTable
           columns={historyColumns}
-          dataSource={history}
-          rowKey="id"
-          pagination={false}
-          locale={{ emptyText: "Захиалгын түүх байхгүй" }}
+          rows={history}
+          rowKey={(r) => r.id}
+          loading={loading}
+          emptyText="Захиалгын түүх байхгүй"
         />
-      </Card>
+      </div>
     </div>
   );
 }

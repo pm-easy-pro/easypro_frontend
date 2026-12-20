@@ -528,6 +528,7 @@ export async function fetchManageProperties(params?: {
   property_type?: string;
   status?: string;
   page?: number;
+  page_size?: number;
 }) {
   const { data } = await api.get<PaginatedResponse<Property>>("/properties/manage/", { params });
   return data;

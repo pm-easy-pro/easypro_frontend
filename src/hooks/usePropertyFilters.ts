@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
+import { isCategoryFilterParam } from "@/lib/category-filters";
 import type { PropertyFilters } from "@/types";
 
 export type CatalogMode = "real_estate" | "land";
@@ -41,7 +42,13 @@ export function usePropertyFilters(options: UsePropertyFiltersOptions = {}) {
 
   const setFilters = useCallback(
     (next: Partial<PropertyFilters>, replace = false) => {
-      const base = replace ? {} : { ...filters };
+      const base: PropertyFilters = replace ? {} : { ...filters };
+      // Ангилал солигдоход өмнөх ангиллын тусгай шүүлтүүрийг арилгана.
+      if ("property_type" in next && next.property_type !== filters.property_type) {
+        Object.keys(base).forEach((key) => {
+          if (isCategoryFilterParam(key)) delete base[key];
+        });
+      }
       const merged = { ...base, ...next };
       if (catalog === "land") {
         merged.property_type = "land";

@@ -15,6 +15,7 @@ import {
 } from "@/lib/format";
 import { PropertyTimeAgo } from "@/components/property/PropertyTimeAgo";
 import { getLandRightLabel, getLandUseLabel } from "@/lib/land-options";
+import { showsRoomCount } from "@/lib/category-specs";
 import type { Property } from "@/types";
 
 const SLIDE_INTERVAL_MS = 1000;
@@ -187,10 +188,12 @@ export function PropertyCard({ property }: PropertyCardProps) {
               </>
             ) : (
               <>
-                <span className="inline-flex items-center gap-1">
-                  <BedDouble className="h-4 w-4" />
-                  {property.room_count} өрөө
-                </span>
+                {showsRoomCount(property.property_type) ? (
+                  <span className="inline-flex items-center gap-1">
+                    <BedDouble className="h-4 w-4" />
+                    {property.room_count} өрөө
+                  </span>
+                ) : null}
                 {floorLabel && <span className="text-slate-500">{floorLabel} давхар</span>}
               </>
             )}

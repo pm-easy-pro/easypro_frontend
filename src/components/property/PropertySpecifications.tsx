@@ -34,6 +34,7 @@ import {
 import {
   annualYieldPercent,
   getCategorySpec,
+  showsRoomCount,
   specDisplaySections,
 } from "@/lib/category-specs";
 import type { Property } from "@/types";
@@ -152,7 +153,7 @@ function CategorySpecsBlock({ property }: { property: Property }) {
 export function PropertySpecifications({ property }: PropertySpecificationsProps) {
   const floorLabel = formatFloor(property.floor, property.total_floor);
   const categorySpec = getCategorySpec(property.property_type);
-  const showRooms = property.property_type === "apartment" || !!categorySpec?.askRooms;
+  const showRooms = showsRoomCount(property.property_type);
   const isApartment = property.property_type === "apartment";
   const isLand = property.property_type === "land";
 

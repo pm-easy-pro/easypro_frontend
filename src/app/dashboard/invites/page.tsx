@@ -1,31 +1,27 @@
 "use client";
 
-import {
-  CheckOutlined,
-  CloseOutlined,
-  CopyOutlined,
-  DeleteOutlined,
-  PlusOutlined,
-} from "@ant-design/icons";
-import {
-  Button,
-  Card,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Select,
-  Space,
-  Switch,
-  Table,
-  Tabs,
-  Tag,
-  Typography,
-  message,
-} from "antd";
-import type { ColumnsType } from "antd/es/table";
+import { Check, Copy, Loader2, Plus, Power, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
+import { ConfirmButton } from "@/components/erp/ConfirmButton";
+import { DataTable, type Column } from "@/components/erp/DataTable";
+import { Field } from "@/components/erp/Field";
+import { FilterSelect } from "@/components/erp/FilterSelect";
+import { PageHeader } from "@/components/erp/PageHeader";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { toast } from "@/components/ui/sonner";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   acceptMembership,
   createInviteCode,
@@ -35,44 +31,40 @@ import {
   fetchMembershipRequests,
   updateInviteCode,
 } from "@/lib/api";
+import { apiErrorMessage } from "@/lib/utils";
 import { useAuth } from "@/providers/AuthProvider";
 import type { Agent, InviteCode } from "@/types";
 
-const { Title, Paragraph, Text } = Typography;
+type RequestStatus = "pending" | "approved" | "denied" | "all";
 
-interface InviteFormValues {
-  max_uses?: number | null;
-  note?: string;
-  unlimited: boolean;
-}
+const fmtDate = (v?: string | null) => (v ? new Date(v).toLocaleDateString("mn-MN") : "");
+const agentName = (a: Agent) => [a.title, a.display_name || a.display_label].filter(Boolean).join(" ");
 
 export default function DashboardInvitesPage() {
   const { user } = useAuth();
-  const isCompanyAdmin = Boolean(user?.is_company_admin);
-  const isStaff = Boolean(user?.is_staff);
-  const canManage = isCompanyAdmin || isStaff;
+  const canManage = Boolean(user?.is_company_admin || user?.is_staff);
 
-  const [activeTab, setActiveTab] = useState("requests");
+  const [tab, setTab] = useState("requests");
   const [invites, setInvites] = useState<InviteCode[]>([]);
   const [requests, setRequests] = useState<Agent[]>([]);
-  const [requestStatus, setRequestStatus] = useState<"pending" | "approved" | "denied" | "all">(
-    "pending",
-  );
+  const [requestStatus, setRequestStatus] = useState<RequestStatus>("pending");
   const [loadingInvites, setLoadingInvites] = useState(false);
   const [loadingRequests, setLoadingRequests] = useState(false);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
   const [actionId, setActionId] = useState<number | null>(null);
-  const [form] = Form.useForm<InviteFormValues>();
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const [unlimited, setUnlimited] = useState(true);
+  const [maxUses, setMaxUses] = useState("10");
+  const [submitting, setSubmitting] = useState(false);
 
   const loadInvites = useCallback(async () => {
     if (!canManage) return;
     setLoadingInvites(true);
     try {
-      const data = await fetchInviteCodes();
-      setInvites(data);
+      setInvites(await fetchInviteCodes());
     } catch {
-      message.error("Урилгын кодууд ачаалахад алдаа гарлаа");
+      toast.error("Урилгын кодууд ачаалахад алдаа гарлаа");
     } finally {
       setLoadingInvites(false);
     }
@@ -82,10 +74,9 @@ export default function DashboardInvitesPage() {
     if (!canManage) return;
     setLoadingRequests(true);
     try {
-      const data = await fetchMembershipRequests(requestStatus);
-      setRequests(data);
+      setRequests(await fetchMembershipRequests(requestStatus));
     } catch {
-      message.error("Бүртгэлийн хүсэлт ачаалахад алдаа гарлаа");
+      toast.error("Бүртгэлийн хүсэлт ачаалахад алдаа гарлаа");
     } finally {
       setLoadingRequests(false);
     }
@@ -93,366 +84,302 @@ export default function DashboardInvitesPage() {
 
   useEffect(() => {
     if (!canManage) return;
-    if (activeTab === "codes") loadInvites();
-    if (activeTab === "requests") loadRequests();
-  }, [activeTab, canManage, loadInvites, loadRequests]);
+    if (tab === "codes") void loadInvites();
+    else void loadRequests();
+  }, [tab, canManage, loadInvites, loadRequests]);
 
   const openCreate = () => {
-    form.resetFields();
-    form.setFieldsValue({ unlimited: true, note: "", max_uses: 10 });
-    setModalOpen(true);
+    setNote("");
+    setUnlimited(true);
+    setMaxUses("10");
+    setCreateOpen(true);
   };
 
   const handleCreate = async () => {
-    const values = await form.validateFields();
+    const n = Number(maxUses);
+    if (!unlimited && (!Number.isInteger(n) || n < 1)) {
+      toast.warning("Хамгийн их ашиглалтыг 1-ээс их бүхэл тоогоор оруулна уу");
+      return;
+    }
     setSubmitting(true);
     try {
-      const created = await createInviteCode({
-        note: values.note?.trim() || "",
-        max_uses: values.unlimited ? null : values.max_uses || 1,
-      });
-      message.success(`Урилгын код үүслээ: ${created.code}`);
-      setModalOpen(false);
+      const created = await createInviteCode({ note: note.trim(), max_uses: unlimited ? null : n });
+      toast.success(`Урилгын код үүслээ: ${created.code}`);
+      setCreateOpen(false);
       await loadInvites();
-    } catch {
-      message.error("Урилгын код үүсгэхэд алдаа гарлаа");
+    } catch (err) {
+      toast.error(apiErrorMessage(err, "Урилгын код үүсгэхэд алдаа гарлаа"));
     } finally {
       setSubmitting(false);
     }
   };
 
   const copyCode = async (code: string) => {
-    const origin = typeof window !== "undefined" ? window.location.origin : "";
-    const inviteUrl = `${origin}/login?invite=${encodeURIComponent(code)}`;
+    const url = `${window.location.origin}/login?invite=${encodeURIComponent(code)}`;
     try {
-      await navigator.clipboard.writeText(inviteUrl);
-      message.success("Урилгын холбоос хуулагдлаа");
+      await navigator.clipboard.writeText(url);
+      toast.success("Урилгын холбоос хуулагдлаа");
     } catch {
-      message.info(inviteUrl);
+      toast.info(url);
     }
   };
 
-  const handleAccept = async (agent: Agent) => {
+  const review = async (agent: Agent, action: "accept" | "deny") => {
     setActionId(agent.id);
     try {
-      const res = await acceptMembership(agent.id);
-      message.success(res.message);
+      const res = action === "accept" ? await acceptMembership(agent.id) : await denyMembership(agent.id);
+      toast.success(res.message);
       await loadRequests();
     } catch {
-      message.error("Зөвшөөрөхөд алдаа гарлаа");
+      toast.error(action === "accept" ? "Зөвшөөрөхөд алдаа гарлаа" : "Татгалзахад алдаа гарлаа");
     } finally {
       setActionId(null);
     }
   };
 
-  const handleDeny = (agent: Agent) => {
-    Modal.confirm({
-      title: "Бүртгэл татгалзах",
-      content: `«${agent.display_name || agent.display_label}»-ийн хүсэлтийг татгалзах уу?`,
-      okText: "Татгалзах",
-      okType: "danger",
-      cancelText: "Болих",
-      onOk: async () => {
-        setActionId(agent.id);
-        try {
-          const res = await denyMembership(agent.id);
-          message.success(res.message);
-          await loadRequests();
-        } catch {
-          message.error("Татгалзахад алдаа гарлаа");
-        } finally {
-          setActionId(null);
-        }
-      },
-    });
-  };
-
-  const inviteColumns: ColumnsType<InviteCode> = [
+  const inviteColumns: Column<InviteCode>[] = [
     {
-      title: "Код",
-      dataIndex: "code",
       key: "code",
-      render: (code: string) => (
-        <Space>
-          <Text code className="text-base font-semibold tracking-wide">
-            {code}
-          </Text>
-          <Button type="text" icon={<CopyOutlined />} onClick={() => copyCode(code)} />
-        </Space>
+      header: "Код",
+      cell: (r) => (
+        <div className="flex items-center gap-1">
+          <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[13px] font-semibold tracking-wide">
+            {r.code}
+          </code>
+          <Button size="icon-sm" variant="ghost" aria-label="Холбоос хуулах" onClick={() => void copyCode(r.code)}>
+            <Copy />
+          </Button>
+        </div>
       ),
     },
+    { key: "org", header: "Компани", cell: (r) => <span className="block max-w-48 truncate">{r.organization_name || "—"}</span> },
     {
-      title: "Компани",
-      dataIndex: "organization_name",
-      key: "org",
-      ellipsis: true,
-    },
-    {
-      title: "Ашиглалт",
       key: "uses",
-      width: 120,
-      render: (_, record) =>
-        record.max_uses == null
-          ? `${record.uses_count} / ∞`
-          : `${record.uses_count} / ${record.max_uses}`,
+      header: "Ашиглалт",
+      align: "right",
+      cell: (r) => <span className="tabular-nums">{r.uses_count} / {r.max_uses ?? "∞"}</span>,
     },
+    { key: "note", header: "Тэмдэглэл", cell: (r) => <span className="block max-w-56 truncate">{r.note || "—"}</span> },
     {
-      title: "Тэмдэглэл",
-      dataIndex: "note",
-      key: "note",
-      ellipsis: true,
-      render: (note: string) => note || "—",
-    },
-    {
-      title: "Төлөв",
       key: "status",
-      width: 140,
-      render: (_, record) =>
-        record.is_redeemable ? <Tag color="green">Идэвхтэй</Tag> : <Tag>Идэвхгүй</Tag>,
+      header: "Төлөв",
+      cell: (r) => (r.is_redeemable ? <Badge variant="success">Идэвхтэй</Badge> : <Badge variant="muted">Идэвхгүй</Badge>),
     },
     {
-      title: "Үйлдэл",
       key: "actions",
-      width: 140,
-      render: (_, record) => (
-        <Space>
+      header: "",
+      align: "right",
+      cell: (r) => (
+        <div className="flex items-center justify-end gap-1">
           <Switch
-            checked={record.is_active}
-            onChange={async (checked) => {
+            aria-label="Идэвхтэй эсэх"
+            checked={r.is_active}
+            onCheckedChange={async (checked) => {
               try {
-                await updateInviteCode(record.id, { is_active: checked });
+                await updateInviteCode(r.id, { is_active: checked });
                 await loadInvites();
               } catch {
-                message.error("Төлөв солихад алдаа гарлаа");
+                toast.error("Төлөв солиход алдаа гарлаа");
               }
             }}
           />
-          <Button
-            type="text"
-            danger
-            icon={<DeleteOutlined />}
-            onClick={() => {
-              Modal.confirm({
-                title: "Урилгын код идэвхгүй болгох",
-                content: `«${record.code}» кодыг идэвхгүй болгох уу?`,
-                okText: "Тийм",
-                okType: "danger",
-                cancelText: "Үгүй",
-                onOk: async () => {
-                  try {
-                    await deactivateInviteCode(record.id);
-                    message.success("Код идэвхгүй боллоо");
-                    await loadInvites();
-                  } catch {
-                    message.error("Устгахад алдаа гарлаа");
-                  }
-                },
-              });
+          <ConfirmButton
+            title="Урилгын код идэвхгүй болгох"
+            description={`«${r.code}» кодыг идэвхгүй болгох уу?`}
+            destructive
+            onConfirm={async () => {
+              try {
+                await deactivateInviteCode(r.id);
+                toast.success("Код идэвхгүй боллоо");
+                await loadInvites();
+              } catch {
+                toast.error("Идэвхгүй болгоход алдаа гарлаа");
+              }
             }}
-          />
-        </Space>
+          >
+            <Button size="icon-sm" variant="ghost" aria-label="Идэвхгүй болгох" className="text-destructive hover:text-destructive">
+              <Power />
+            </Button>
+          </ConfirmButton>
+        </div>
       ),
     },
   ];
 
-  const requestColumns: ColumnsType<Agent> = [
+  const requestColumns: Column<Agent>[] = [
     {
-      title: "Агент",
       key: "agent",
-      render: (_, record) => (
-        <div>
-          <div className="font-medium text-slate-900">
-            {[record.title, record.display_name || record.display_label].filter(Boolean).join(" ")}
-          </div>
-          <div className="text-xs text-slate-400">@{record.username || "—"}</div>
+      header: "Агент",
+      cell: (r) => (
+        <div className="leading-tight">
+          <p className="font-medium">{agentName(r)}</p>
+          <p className="text-[11px] text-muted-foreground">@{r.username || "—"}</p>
         </div>
       ),
     },
     {
-      title: "Холбоо барих",
       key: "contact",
-      width: 180,
-      render: (_, record) => (
-        <div className="text-sm">
-          <div>{record.phone || "—"}</div>
-          <div className="truncate text-slate-400">{record.email || "—"}</div>
+      header: "Холбоо барих",
+      cell: (r) => (
+        <div className="leading-tight">
+          <p>{r.phone || "—"}</p>
+          <p className="max-w-48 truncate text-[11px] text-muted-foreground">{r.email || "—"}</p>
         </div>
       ),
     },
     {
-      title: "Урилгын код",
-      dataIndex: "invite_code",
-      key: "invite_code",
-      width: 140,
-      render: (code?: string | null) => (code ? <Text code>{code}</Text> : "—"),
+      key: "invite",
+      header: "Урилгын код",
+      cell: (r) => (r.invite_code ? <code className="rounded bg-muted px-1 font-mono text-xs">{r.invite_code}</code> : "—"),
     },
+    { key: "date", header: "Огноо", cell: (r) => <span className="tabular-nums">{fmtDate(r.created_at) || "—"}</span> },
     {
-      title: "Огноо",
-      dataIndex: "created_at",
-      key: "created_at",
-      width: 120,
-      render: (value?: string) =>
-        value ? new Date(value).toLocaleDateString("mn-MN") : "—",
-    },
-    {
-      title: "Төлөв",
       key: "status",
-      width: 130,
-      render: (_, record) => {
-        if (record.membership_status === "approved") return <Tag color="green">Зөвшөөрсөн</Tag>;
-        if (record.membership_status === "denied") return <Tag color="red">Татгалзсан</Tag>;
-        return <Tag color="orange">Хүлээгдэж буй</Tag>;
-      },
+      header: "Төлөв",
+      cell: (r) =>
+        r.membership_status === "approved" ? (
+          <Badge variant="success">Зөвшөөрсөн</Badge>
+        ) : r.membership_status === "denied" ? (
+          <Badge variant="destructive">Татгалзсан</Badge>
+        ) : (
+          <Badge variant="warning">Хүлээгдэж буй</Badge>
+        ),
     },
     {
-      title: "Үйлдэл",
       key: "actions",
-      width: 200,
-      render: (_, record) =>
-        record.membership_status === "pending" ? (
-          <Space>
-            <Button
-              type="primary"
-              icon={<CheckOutlined />}
-              loading={actionId === record.id}
-              onClick={() => handleAccept(record)}
-            >
-              Зөвшөөрөх
+      header: "",
+      align: "right",
+      cell: (r) =>
+        r.membership_status === "pending" ? (
+          <div className="flex justify-end gap-1">
+            <Button size="xs" disabled={actionId === r.id} onClick={() => void review(r, "accept")}>
+              {actionId === r.id ? <Loader2 className="animate-spin" /> : <Check />} Зөвшөөрөх
             </Button>
-            <Button
-              danger
-              icon={<CloseOutlined />}
-              loading={actionId === record.id}
-              onClick={() => handleDeny(record)}
+            <ConfirmButton
+              title="Бүртгэл татгалзах"
+              description={`«${r.display_name || r.display_label}»-ийн хүсэлтийг татгалзах уу?`}
+              confirmLabel="Татгалзах"
+              destructive
+              onConfirm={() => review(r, "deny")}
             >
-              Татгалзах
-            </Button>
-          </Space>
+              <Button size="xs" variant="outline" className="text-destructive" disabled={actionId === r.id}>
+                <X /> Татгалзах
+              </Button>
+            </ConfirmButton>
+          </div>
         ) : (
-          <Text type="secondary" className="text-xs">
-            {record.reviewed_by_username
-              ? `${record.reviewed_by_username} · ${
-                  record.reviewed_at
-                    ? new Date(record.reviewed_at).toLocaleDateString("mn-MN")
-                    : ""
-                }`
-              : "—"}
-          </Text>
+          <span className="text-[11px] text-muted-foreground">
+            {r.reviewed_by_username ? `${r.reviewed_by_username} · ${fmtDate(r.reviewed_at)}` : "—"}
+          </span>
         ),
     },
   ];
 
   if (!canManage) {
     return (
-      <Card className="shadow-sm">
-        <Title level={4}>Зөвшөөрөлгүй</Title>
-        <Paragraph type="secondary" className="!mb-0">
+      <div className="rounded-lg border bg-card p-4">
+        <p className="font-semibold">Зөвшөөрөлгүй</p>
+        <p className="mt-1 text-sm text-muted-foreground">
           Урилга болон бүртгэл батлах эрх зөвхөн company admin эсвэл платформ админд байна.
-        </Paragraph>
-      </Card>
+        </p>
+      </div>
     );
   }
 
+  const tabs = (
+    <Tabs value={tab} onValueChange={setTab}>
+      <TabsList>
+        <TabsTrigger value="requests">Бүртгэлийн хүсэлт</TabsTrigger>
+        <TabsTrigger value="codes">Урилгын код</TabsTrigger>
+      </TabsList>
+    </Tabs>
+  );
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <Title level={3} className="!mb-1">
-            Урилга & бүртгэл
-          </Title>
-          <Paragraph type="secondary" className="!mb-0">
-            Урилгын код үүсгэж, кодоор бүртгүүлсэн агентуудыг зөвшөөрөх / татгалзах
-          </Paragraph>
-        </div>
-        {activeTab === "codes" ? (
-          <Button type="primary" icon={<PlusOutlined />} size="large" onClick={openCreate}>
-            Шинэ код
-          </Button>
-        ) : null}
-      </div>
+    <div>
+      <PageHeader
+        title="Урилга ба бүртгэл"
+        description="Урилгын код үүсгэж, кодоор бүртгүүлсэн агентуудыг зөвшөөрөх эсвэл татгалзах"
+        actions={
+          tab === "codes" ? (
+            <Button size="sm" onClick={openCreate}>
+              <Plus /> Шинэ код
+            </Button>
+          ) : null
+        }
+      />
 
-      <Card className="shadow-sm">
-        <Tabs
-          activeKey={activeTab}
-          onChange={setActiveTab}
-          items={[
-            {
-              key: "requests",
-              label: "Бүртгэлийн хүсэлт",
-              children: (
-                <div className="space-y-4">
-                  <Select
-                    value={requestStatus}
-                    onChange={setRequestStatus}
-                    className="w-48"
-                    options={[
-                      { value: "pending", label: "Хүлээгдэж буй" },
-                      { value: "approved", label: "Зөвшөөрсөн" },
-                      { value: "denied", label: "Татгалзсан" },
-                      { value: "all", label: "Бүгд" },
-                    ]}
-                  />
-                  <Table
-                    columns={requestColumns}
-                    dataSource={requests}
-                    rowKey="id"
-                    loading={loadingRequests}
-                    pagination={false}
-                    locale={{ emptyText: "Хүсэлт байхгүй" }}
-                  />
-                </div>
-              ),
-            },
-            {
-              key: "codes",
-              label: "Урилгын код",
-              children: (
-                <Table
-                  columns={inviteColumns}
-                  dataSource={invites}
-                  rowKey="id"
-                  loading={loadingInvites}
-                  pagination={false}
-                  locale={{ emptyText: "Урилгын код байхгүй" }}
-                />
-              ),
-            },
-          ]}
+      {tab === "requests" ? (
+        <DataTable
+          columns={requestColumns}
+          rows={requests}
+          rowKey={(r) => r.id}
+          loading={loadingRequests}
+          emptyText="Хүсэлт байхгүй"
+          toolbar={
+            <>
+              {tabs}
+              <FilterSelect
+                placeholder="Төлөв"
+                value={requestStatus === "all" ? undefined : requestStatus}
+                onChange={(v) => setRequestStatus((v as RequestStatus | undefined) ?? "all")}
+                options={[
+                  { value: "pending", label: "Хүлээгдэж буй" },
+                  { value: "approved", label: "Зөвшөөрсөн" },
+                  { value: "denied", label: "Татгалзсан" },
+                ]}
+              />
+              <span className="ml-auto text-xs text-muted-foreground">{requests.length} хүсэлт</span>
+            </>
+          }
         />
-      </Card>
+      ) : (
+        <DataTable
+          columns={inviteColumns}
+          rows={invites}
+          rowKey={(r) => r.id}
+          loading={loadingInvites}
+          emptyText="Урилгын код байхгүй"
+          toolbar={
+            <>
+              {tabs}
+              <span className="ml-auto text-xs text-muted-foreground">{invites.length} код</span>
+            </>
+          }
+        />
+      )}
 
-      <Modal
-        title="Урилгын код үүсгэх"
-        open={modalOpen}
-        onCancel={() => setModalOpen(false)}
-        onOk={handleCreate}
-        confirmLoading={submitting}
-        okText="Үүсгэх"
-        cancelText="Болих"
-        destroyOnClose
-      >
-        <Form form={form} layout="vertical" className="mt-4">
-          <Form.Item name="note" label="Тэмдэглэл">
-            <Input placeholder="Жишээ: 2026 Q1 onboarding" />
-          </Form.Item>
-          <Form.Item name="unlimited" label="Хязгааргүй ашиглалт" valuePropName="checked">
-            <Switch />
-          </Form.Item>
-          <Form.Item noStyle shouldUpdate={(prev, next) => prev.unlimited !== next.unlimited}>
-            {({ getFieldValue }) =>
-              getFieldValue("unlimited") ? null : (
-                <Form.Item
-                  name="max_uses"
-                  label="Хамгийн их ашиглалт"
-                  rules={[{ required: true, message: "Тоо оруулна уу" }]}
-                >
-                  <InputNumber min={1} className="w-full" />
-                </Form.Item>
-              )
-            }
-          </Form.Item>
-        </Form>
-      </Modal>
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Урилгын код үүсгэх</DialogTitle>
+            <DialogDescription>Агентууд энэ кодоор танай компанид бүртгүүлэх хүсэлт илгээнэ.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <Field label="Тэмдэглэл">
+              <Input value={note} placeholder="Жишээ: 2026 Q1 onboarding" onChange={(e) => setNote(e.target.value)} />
+            </Field>
+            <label className="flex items-center justify-between rounded-md border px-3 py-2">
+              <span className="text-[13px] font-medium">Хязгааргүй ашиглалт</span>
+              <Switch checked={unlimited} onCheckedChange={setUnlimited} />
+            </label>
+            {!unlimited ? (
+              <Field label="Хамгийн их ашиглалт" required>
+                <Input type="number" min={1} value={maxUses} onChange={(e) => setMaxUses(e.target.value)} />
+              </Field>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCreateOpen(false)}>
+              Болих
+            </Button>
+            <Button onClick={() => void handleCreate()} disabled={submitting}>
+              {submitting ? <Loader2 className="animate-spin" /> : null}
+              Үүсгэх
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -489,6 +489,11 @@ export function getCategorySpec(propertyType: string | undefined): CategorySpec 
   return propertyType ? CATEGORY_SPECS[propertyType] : undefined;
 }
 
+/** Өрөөний тоо утга учиртай ангилал (Орон сууц + askRooms-той ангилал). */
+export function showsRoomCount(propertyType: string | undefined): boolean {
+  return propertyType === "apartment" || !!getCategorySpec(propertyType)?.askRooms;
+}
+
 /** Form.Item-ийн name: баганын талбар бол шууд, бусад нь specs доор */
 export function specFieldPath(field: SpecField): string | [string, string] {
   return field.column ? field.name : ["specs", field.name];

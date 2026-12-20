@@ -258,6 +258,8 @@ export interface PropertyFilters {
   mine?: boolean;
   exclude_property_type?: string;
   has_object?: string;
+  /** Ангиллын шүүлтүүр: spec_*, year_built_min, floor_min, building_type_in ... */
+  [key: string]: string | number | boolean | undefined;
 }
 
 export interface SubscriptionPackage {

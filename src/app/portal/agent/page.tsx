@@ -1,18 +1,20 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
+import { Eye, List, ListChecks, Plus, User } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Button, Card, Col, Row, Statistic, Typography } from "antd";
-import { PlusOutlined, UnorderedListOutlined, UserOutlined } from "@ant-design/icons";
 
+import { StatusDot } from "@/components/erp/ListingStatusSelect";
+import { PageHeader } from "@/components/erp/PageHeader";
+import { StatCard } from "@/components/erp/StatCard";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { getPostPropertyHref } from "@/lib/auth-routes";
 import { fetchManageProperties } from "@/lib/api";
 import { formatPriceShort } from "@/lib/format";
 import { useAuth } from "@/providers/AuthProvider";
 import type { Property } from "@/types";
-
-const { Title, Paragraph } = Typography;
 
 export default function AgentPortalHomePage() {
   const { user } = useAuth();
@@ -27,8 +29,8 @@ export default function AgentPortalHomePage() {
       try {
         const collected: Property[] = [];
         let count = 0;
-        for (let page = 1; page <= 30; page += 1) {
-          const data = await fetchManageProperties({ page });
+        for (let page = 1; page <= 10; page += 1) {
+          const data = await fetchManageProperties({ page, page_size: 100 });
           count = data.count || 0;
           collected.push(...(data.results || []));
           if (!data.next || collected.length >= count) break;
@@ -53,116 +55,108 @@ export default function AgentPortalHomePage() {
 
   const active = listings.filter((item) => item.status === "active").length;
   const views = listings.reduce((sum, item) => sum + (item.views_count || 0), 0);
-  const recent = listings.slice(0, 5);
-  const name =
-    profile?.display_label ||
-    profile?.display_name ||
-    user?.display_name ||
-    user?.username ||
-    "";
+  const recent = listings.slice(0, 8);
+  const name = profile?.display_label || profile?.display_name || user?.display_name || user?.username || "";
   const avatar = user?.avatar_url || profile?.avatar_url;
-  const phones = [
-    user?.phone || profile?.phone,
-    ...(profile?.contact_phones || []),
-  ].filter((phone, index, all) => phone && all.indexOf(phone) === index);
+  const phones = [user?.phone || profile?.phone, ...(profile?.contact_phones || [])].filter(
+    (phone, index, all) => phone && all.indexOf(phone) === index,
+  );
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Title level={3} className="!mb-1">
-          Сайн байна уу, {name}
-        </Title>
-        <Paragraph type="secondary" className="!mb-0">
-          Профайл, зар, үзэлтээ эндээс харна
-        </Paragraph>
+    <div className="space-y-3">
+      <PageHeader
+        title={`Сайн байна уу, ${name}`}
+        description="Профайл, зар, үзэлтээ эндээс харна"
+        actions={
+          <>
+            <Button size="sm" variant="outline" asChild>
+              <Link href="/portal/agent/listings">
+                <List /> Зарууд
+              </Link>
+            </Button>
+            <Button size="sm" asChild>
+              <a href={getPostPropertyHref()}>
+                <Plus /> Зар нэмэх
+              </a>
+            </Button>
+          </>
+        }
+      />
+
+      <div className="grid gap-2 sm:grid-cols-3">
+        <StatCard label="Нийт зар" value={loading ? "…" : total} icon={List} />
+        <StatCard label="Идэвхтэй" value={loading ? "…" : active} icon={ListChecks} tone="success" />
+        <StatCard label="Нийт үзэлт" value={loading ? "…" : views.toLocaleString("mn-MN")} icon={Eye} tone="info" />
       </div>
 
-      <Card className="shadow-sm">
-        <div className="flex flex-wrap items-center gap-4">
-          <div className="relative h-16 w-16 overflow-hidden rounded-2xl bg-[#183E95]/10">
-            {avatar ? (
-              <Image src={avatar} alt="" fill className="object-cover" unoptimized sizes="64px" />
+      <div className="grid gap-3 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader className="flex-row items-center justify-between">
+            <CardTitle>Сүүлийн зарууд</CardTitle>
+            <Link href="/portal/agent/listings" className="text-xs font-medium text-primary hover:underline">
+              Бүгдийг харах
+            </Link>
+          </CardHeader>
+          <CardContent className="p-0">
+            {loading ? (
+              <div className="space-y-2 p-3">
+                {[0, 1, 2].map((i) => (
+                  <Skeleton key={i} className="h-8" />
+                ))}
+              </div>
+            ) : recent.length ? (
+              <ul className="divide-y">
+                {recent.map((item) => (
+                  <li key={item.id}>
+                    <Link
+                      href={`/portal/agent/listings/${item.id}`}
+                      className="flex items-center justify-between gap-3 px-3 py-2 hover:bg-muted/50"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-[13px] font-medium">{item.title}</span>
+                        <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                          <StatusDot status={item.status} /> {item.status_display || item.status} ·{" "}
+                          {item.views_count || 0} үзэлт
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-[13px] font-semibold tabular-nums">
+                        {formatPriceShort(item.price)}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             ) : (
-              <span className="flex h-full items-center justify-center text-[#183E95]">
-                <UserOutlined />
-              </span>
+              <p className="p-3 text-sm text-muted-foreground">Одоогоор зар алга.</p>
             )}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-lg font-bold text-slate-900">{name}</p>
-            {profile?.title ? <p className="text-sm text-slate-500">{profile.title}</p> : null}
-            {phones.length ? (
-              <p className="mt-1 text-sm font-medium text-slate-700">{phones.join(" · ")}</p>
-            ) : null}
-          </div>
-          <Link href="/portal/agent/profile">
-            <Button>Профайл засах</Button>
-          </Link>
-        </div>
-      </Card>
+          </CardContent>
+        </Card>
 
-      <Row gutter={[16, 16]}>
-        <Col xs={24} sm={8}>
-          <Card loading={loading}>
-            <Statistic title="Нийт зар" value={total} />
-          </Card>
-        </Col>
-        <Col xs={24} sm={8}>
-          <Card loading={loading}>
-            <Statistic title="Идэвхтэй" value={active} />
-          </Card>
-        </Col>
-        <Col xs={24} sm={8}>
-          <Card loading={loading}>
-            <Statistic title="Нийт үзэлт" value={views} />
-          </Card>
-        </Col>
-      </Row>
-
-      <Card
-        className="shadow-sm"
-        title="Сүүлийн зарууд"
-        extra={
-          <Link href="/portal/agent/listings" className="text-sm font-semibold text-[#183E95]">
-            Бүгдийг харах
-          </Link>
-        }
-      >
-        {loading ? null : recent.length ? (
-          <ul className="divide-y divide-slate-100">
-            {recent.map((item) => (
-              <li key={item.id}>
-                <Link
-                  href={`/portal/agent/listings/${item.id}`}
-                  className="flex items-center justify-between gap-3 py-3 hover:text-[#183E95]"
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium text-slate-900">{item.title}</span>
-                    <span className="text-xs text-slate-500">
-                      {item.status_display || item.status} · {item.views_count || 0} үзэлт
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-sm font-semibold text-slate-700">
-                    {formatPriceShort(item.price)}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-slate-500">Одоогоор зар алга.</p>
-        )}
-      </Card>
-
-      <div className="flex flex-wrap gap-3">
-        <Link href="/portal/agent/listings">
-          <Button icon={<UnorderedListOutlined />}>Зарууд</Button>
-        </Link>
-        <a href={getPostPropertyHref()}>
-          <Button type="primary" icon={<PlusOutlined />}>
-            Зар нэмэх
-          </Button>
-        </a>
+        <Card>
+          <CardHeader>
+            <CardTitle>Профайл</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex items-center gap-3">
+              <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-primary/10 text-primary">
+                {avatar ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={avatar} alt="" className="size-full object-cover" />
+                ) : (
+                  <User className="size-5" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="truncate font-semibold">{name}</p>
+                {profile?.title ? <p className="text-xs text-muted-foreground">{profile.title}</p> : null}
+                {phones.length ? <p className="text-xs tabular-nums">{phones.join(" · ")}</p> : null}
+              </div>
+            </div>
+            <Button size="sm" variant="outline" className="w-full" asChild>
+              <Link href="/portal/agent/profile">Профайл засах</Link>
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

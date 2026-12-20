@@ -18,6 +18,7 @@ import { ViewModeToggle, type ViewMode } from "@/components/search/ViewModeToggl
 import { fetchFilterOptions, fetchProperties } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
 import { usePropertyFilters, type CatalogMode } from "@/hooks/usePropertyFilters";
+import { activeCategoryFilters } from "@/lib/category-filters";
 import type { FilterOptions, Property } from "@/types";
 
 const VIEW_MODE_KEY = "easypro_view_mode";
@@ -94,7 +95,13 @@ export function PropertiesPage({ catalog = "real_estate" }: PropertiesPageProps)
     if (isLandCatalog) {
       return { ...filters, property_type: "land" };
     }
-    return { ...filters, exclude_property_type: "land" };
+    // The Зарна/Түрээслүүлнэ tabs show "Зарна" when nothing is chosen, so the
+    // list must match it instead of mixing sale and rent listings.
+    return {
+      ...filters,
+      listing_type: filters.listing_type || "sell",
+      exclude_property_type: "land",
+    };
   }, [filters, isLandCatalog]);
 
   const loadProperties = useCallback(async () => {
@@ -138,6 +145,9 @@ export function PropertiesPage({ catalog = "real_estate" }: PropertiesPageProps)
     }
     const priceLabel = formatPriceChip(filters.price_min, filters.price_max);
     if (priceLabel) list.push({ key: "price", label: priceLabel });
+    activeCategoryFilters(isLandCatalog ? "land" : filters.property_type, filters).forEach(
+      (item) => list.push({ key: `cat-${item.params.join("|")}`, label: item.label }),
+    );
     selectedLocations.forEach((loc, i) => list.push({ key: `loc-${i}`, label: loc }));
     return list;
   }, [filters, selectedLocations, scopedOptions, isLandCatalog]);
@@ -155,7 +165,11 @@ export function PropertiesPage({ catalog = "real_estate" }: PropertiesPageProps)
     else if (key === "property_type") setFilters({ property_type: undefined });
     else if (key === "room_count") setFilters({ room_count: undefined });
     else if (key === "price") setFilters({ price_min: undefined, price_max: undefined });
-    else if (key.startsWith("loc-")) {
+    else if (key.startsWith("cat-")) {
+      const cleared: Record<string, undefined> = {};
+      key.slice(4).split("|").forEach((param) => (cleared[param] = undefined));
+      setFilters({ ...cleared, page: undefined });
+    } else if (key.startsWith("loc-")) {
       const idx = Number(key.split("-")[1]);
       applyLocations(selectedLocations.filter((_, i) => i !== idx));
     }

@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Input } from "antd";
 import { Plus, Trash2 } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 function digitsOnly(value: string) {
   return value.replace(/\D/g, "").slice(0, 8);
@@ -101,8 +103,8 @@ export function ContactPhonesEditor({
   };
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+    <div className="space-y-2">
+      <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
         <div>
           <p className="text-sm font-semibold text-slate-800">{login || "—"}</p>
           <p className="text-xs text-slate-400">Нэвтрэх дугаар · устгахгүй</p>
@@ -111,7 +113,7 @@ export function ContactPhonesEditor({
       {extras.map((phone) => (
         <div
           key={phone}
-          className="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-2.5"
+          className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2"
         >
           <p className="font-mono text-sm font-semibold text-slate-800">{phone}</p>
           <button
@@ -126,28 +128,23 @@ export function ContactPhonesEditor({
       ))}
       <div className="flex gap-2">
         <Input
-          size="large"
           inputMode="numeric"
           maxLength={8}
           value={draft}
           placeholder="Нэмэлт дугаар"
-          className="!rounded-xl !font-mono"
+          className="h-9 font-mono"
           onChange={(e) => {
             setDraft(digitsOnly(e.target.value));
             setError(null);
           }}
-          onPressEnter={(e) => {
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
             e.preventDefault();
             add();
           }}
         />
-        <Button
-          size="large"
-          icon={<Plus className="h-4 w-4" />}
-          onClick={add}
-          className="!rounded-xl"
-        >
-          Нэмэх
+        <Button type="button" variant="outline" className="h-9" onClick={add}>
+          <Plus /> Нэмэх
         </Button>
       </div>
       {error ? <p className="text-sm text-red-600">{error}</p> : null}

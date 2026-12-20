@@ -6,6 +6,10 @@ import { MapPin, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { AreaRangeInput } from "@/components/search/AreaRangeInput";
 import { PaymentTermsSelect } from "@/components/search/PaymentTermsSelect";
 import { PriceRangeSelect } from "@/components/search/PriceRangeSelect";
+import { CategoryFilterFields } from "@/components/search/CategoryFilterFields";
+import { categoryFilters } from "@/lib/category-filters";
+import { showsRoomCount } from "@/lib/category-specs";
+import { categoryLabel } from "@/lib/property-categories";
 import type { FilterOptions, PropertyFilters } from "@/types";
 
 interface FilterPanelProps {
@@ -33,6 +37,9 @@ export function FilterPanel({
   hideRoomCount,
   hidePaymentTerms,
 }: FilterPanelProps) {
+  const categoryType = hidePropertyType && hideRoomCount ? "land" : filters.property_type;
+  const hasCategoryFilters = categoryFilters(categoryType).length > 0;
+  const roomsApply = !filters.property_type || showsRoomCount(filters.property_type);
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
@@ -77,6 +84,7 @@ export function FilterPanel({
           />
         </div>
         ) : null}
+        {categoryType !== "land" ? (
         <div className="space-y-1">
           <label className="text-xs font-medium text-slate-500">Нөхцөл</label>
           <Select
@@ -88,7 +96,8 @@ export function FilterPanel({
             options={options.conditions}
           />
         </div>
-        {!hideRoomCount ? (
+        ) : null}
+        {!hideRoomCount && roomsApply ? (
         <div className="space-y-1">
           <label className="text-xs font-medium text-slate-500">Өрөө</label>
           <Select
@@ -121,6 +130,24 @@ export function FilterPanel({
           />
         </div>
       </div>
+      {hasCategoryFilters ? (
+        <div className="space-y-3 border-t border-slate-100 pt-3">
+          <p className="text-sm font-semibold text-slate-900">
+            {categoryLabel(categoryType, "Ангилал")}: нэмэлт шүүлтүүр
+          </p>
+          <CategoryFilterFields
+            propertyType={categoryType}
+            values={filters}
+            onChange={(next) => onChange({ ...next, page: undefined })}
+          />
+        </div>
+      ) : (
+        !hidePropertyType && (
+          <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
+            Төрөл сонговол тухайн ангиллын нэмэлт шүүлтүүр гарч ирнэ.
+          </p>
+        )
+      )}
     </div>
   );
 }
