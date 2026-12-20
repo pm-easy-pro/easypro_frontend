@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { ArrowRight, Building2, Trees } from "lucide-react";
+import { ArrowRight, Building2, Star, Trees } from "lucide-react";
 
 import { HomeCategoryGrid } from "@/components/home/HomeCategoryGrid";
 import { HomeMapSection } from "@/components/home/HomeMapSection";
 import { HomeValueProps } from "@/components/home/HomeValueProps";
 import { SiteFooter } from "@/components/layout/SiteFooter";
+import { PropertyCard } from "@/components/property/PropertyCard";
 import { PropertyGrid } from "@/components/property/PropertyGrid";
 import { fetchFilterOptions, fetchProperties } from "@/lib/api";
 import type { FilterOptions, PaginatedResponse, Property } from "@/types";
@@ -55,13 +56,15 @@ function SectionHeader({
 export default async function HomePage() {
   let latest = EMPTY_PROPERTIES;
   let landListings = EMPTY_PROPERTIES;
+  let vipListings = EMPTY_PROPERTIES;
   let options = EMPTY_FILTER_OPTIONS;
 
   try {
-    [latest, landListings, options] = await Promise.all([
+    [latest, landListings, options, vipListings] = await Promise.all([
       fetchProperties({ ordering: "newest" }),
       fetchProperties({ property_type: "land", ordering: "newest" }),
       fetchFilterOptions(),
+      fetchProperties({ promoted: "vip" }).catch(() => EMPTY_PROPERTIES),
     ]);
   } catch {
     // API unreachable at build/runtime — render empty sections instead of failing the page.
@@ -74,6 +77,23 @@ export default async function HomePage() {
   return (
     <div className="bg-[#f4f6f9]">
       <HomeCategoryGrid propertyTypes={options.property_types} />
+
+      {/* VIP зарууд — нүүрний carousel (үнийн санал: VIP 19,900₮ / 7 хоног) */}
+      {vipListings.results.length > 0 ? (
+        <section className="mx-auto max-w-[1600px] px-4 pt-6 md:px-6 md:pt-8">
+          <div className="mb-4 flex items-center gap-2">
+            <Star className="h-5 w-5 fill-amber-400 text-amber-400" />
+            <h2 className="text-xl font-bold text-slate-900 md:text-2xl">VIP зарууд</h2>
+          </div>
+          <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 md:-mx-6 md:px-6">
+            {vipListings.results.slice(0, 12).map((p) => (
+              <div key={p.id} className="w-[78%] shrink-0 snap-start sm:w-[45%] md:w-[30%] xl:w-[19%]">
+                <PropertyCard property={p} />
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {/* Newest listings — first after header */}
       <section className="mx-auto max-w-[1600px] px-4 pt-6 pb-10 md:px-6 md:pt-8 md:pb-12">

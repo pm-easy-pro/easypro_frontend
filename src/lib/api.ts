@@ -24,6 +24,12 @@ import type {
   Subscription,
   SubscriptionPackage,
   SubscriptionPackagePayload,
+  BillingOrder,
+  OrderResult,
+  PaymentInstructions,
+  PlanUsage,
+  PromotionKind,
+  PromotionProduct,
   SubscriptionUsage,
   User,
 } from "@/types";
@@ -578,16 +584,22 @@ export async function fetchMySubscription() {
   const { data } = await api.get<{
     subscription: Subscription | null;
     usage: SubscriptionUsage;
+    plan: PlanUsage;
+    pending_orders: BillingOrder[];
+    payment: PaymentInstructions;
     agent_type: string;
   }>("/subscriptions/me/");
   return data;
 }
 
-export async function subscribeToPackage(packageId: number) {
-  const { data } = await api.post<{ message: string; subscription: Subscription }>(
-    "/subscriptions/subscribe/",
-    { package_id: packageId },
-  );
+export async function subscribeToPackage(
+  packageId: number,
+  billingPeriod: "monthly" | "yearly" = "monthly",
+) {
+  const { data } = await api.post<OrderResult>("/subscriptions/subscribe/", {
+    package_id: packageId,
+    billing_period: billingPeriod,
+  });
   return data;
 }
 
@@ -623,4 +635,105 @@ export async function updatePackage(id: number, payload: Partial<SubscriptionPac
 
 export async function deletePackage(id: number) {
   await api.delete(`/subscriptions/packages/manage/${id}/`);
+}
+
+// ── Үнийн санал: хязгаар, сурталчилгаа, төлбөрийн захиалга ──
+
+export async function fetchPlanUsage() {
+  const { data } = await api.get<PlanUsage>("/subscriptions/usage/");
+  return data;
+}
+
+export async function fetchPromotionProducts() {
+  const { data } = await api.get<PromotionProduct[]>("/subscriptions/promotions/");
+  return data;
+}
+
+export async function promoteListing(
+  propertyId: number,
+  kind: PromotionKind,
+  opts: { pay?: boolean } = {},
+) {
+  const { data } = await api.post<OrderResult>("/subscriptions/promote/", {
+    property_id: propertyId,
+    kind,
+    pay: opts.pay ?? false,
+  });
+  return data;
+}
+
+export async function buyCreditPack(productCode: string) {
+  const { data } = await api.post<OrderResult>("/subscriptions/orders/", {
+    product_code: productCode,
+  });
+  return data;
+}
+
+export async function fetchMyOrders(params: { page?: number } = {}) {
+  const { data } = await api.get<PaginatedResponse<BillingOrder>>("/subscriptions/orders/", {
+    params,
+  });
+  return data;
+}
+
+export async function cancelMyOrder(id: number) {
+  const { data } = await api.post<{ message: string }>(`/subscriptions/orders/${id}/cancel/`);
+  return data;
+}
+
+export async function renewListing(id: number) {
+  const { data } = await api.post<{ message: string; expires_at: string }>(
+    `/properties/manage/${id}/renew/`,
+  );
+  return data;
+}
+
+export async function fetchManageOrders(
+  params: { page?: number; page_size?: number; status?: string; order_type?: string; search?: string } = {},
+) {
+  const { data } = await api.get<PaginatedResponse<BillingOrder>>(
+    "/subscriptions/orders/manage/",
+    { params },
+  );
+  return data;
+}
+
+export interface OrdersSummary {
+  pending_count: number;
+  pending_amount: number;
+  paid_this_month: number;
+  paid_total: number;
+  active_subscriptions: { package__name: string; count: number }[];
+}
+
+export async function fetchOrdersSummary() {
+  const { data } = await api.get<OrdersSummary>("/subscriptions/orders/manage/summary/");
+  return data;
+}
+
+export async function confirmOrder(id: number, note = "") {
+  const { data } = await api.post<BillingOrder>(`/subscriptions/orders/manage/${id}/confirm/`, {
+    note,
+  });
+  return data;
+}
+
+export async function cancelManageOrder(id: number, note = "") {
+  const { data } = await api.post<BillingOrder>(`/subscriptions/orders/manage/${id}/cancel/`, {
+    note,
+  });
+  return data;
+}
+
+export async function fetchManagePromotionProducts() {
+  const { data } = await api.get<PromotionProduct[]>("/subscriptions/promotions/manage/");
+  return data;
+}
+
+export async function updatePromotionProduct(id: number, payload: Partial<PromotionProduct>) {
+  const { data } = await api.patch<PromotionProduct>(
+    `/subscriptions/promotions/manage/${id}/`,
+    payload,
+  );
+  return data;
 }

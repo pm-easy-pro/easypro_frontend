@@ -121,6 +121,17 @@ export function PropertyCard({ property }: PropertyCardProps) {
                 Баталгаажсан
               </span>
             )}
+            {property.is_urgent ? (
+              <span className="inline-flex px-2 py-1 text-xs items-center rounded-lg bg-red-600 font-bold text-white shadow">
+                Яаралтай
+              </span>
+            ) : null}
+            {property.is_featured && !property.is_vip ? (
+              <span className="inline-flex px-2 py-1 text-xs items-center gap-1 rounded-lg bg-amber-400 font-bold text-slate-900 shadow">
+                <Star className="h-3 w-3 fill-current" />
+                Онцгой
+              </span>
+            ) : null}
             {(property.videos?.length ?? 0) > 0 ? (
               <span className="inline-flex items-center rounded-lg bg-black/55 px-2 py-1 text-xs font-bold text-white shadow backdrop-blur-sm">
                 Бичлэг

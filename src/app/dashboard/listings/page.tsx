@@ -3,9 +3,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Eye, FileText, Plus, RefreshCw } from "lucide-react";
+import { Eye, FileText, Plus, RefreshCw, Rocket } from "lucide-react";
 import { Suspense, useCallback, useEffect, useState } from "react";
 
+import { PromoteDialog } from "@/components/billing/PromoteDialog";
 import { ListingFormModal } from "@/components/dashboard/ListingFormModal";
 import { formatListingPrice, listingCoverUrl, LISTING_STATUS_OPTIONS } from "@/components/dashboard/listingForm";
 import { type Column, DataTable } from "@/components/erp/DataTable";
@@ -17,8 +18,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
 import { getPostPropertyHref } from "@/lib/auth-routes";
-import { fetchManageProperties, updateManageProperty } from "@/lib/api";
+import { fetchManageProperties, renewListing, updateManageProperty } from "@/lib/api";
 import { categoryLabel, categoryShortLabel, PROPERTY_CATEGORIES } from "@/lib/property-categories";
+import { promoActiveUntil } from "@/lib/pricing";
+import { apiErrorMessage } from "@/lib/utils";
 import { useAuth } from "@/providers/AuthProvider";
 import { portalPath, usePortal } from "@/providers/PortalProvider";
 import type { Property } from "@/types";
@@ -64,6 +67,7 @@ function ListingsView() {
   const [listingType, setListingType] = useState<string>();
   const [createOpen, setCreateOpen] = useState(false);
   const [savingId, setSavingId] = useState<number | null>(null);
+  const [promoting, setPromoting] = useState<Property | null>(null);
 
   const detailHref = (id: number) => portalPath(portal.basePath, `listings/${id}`);
 
@@ -115,6 +119,19 @@ function ListingsView() {
     }
   };
 
+  const handleRenew = async (property: Property) => {
+    setSavingId(property.id);
+    try {
+      const res = await renewListing(property.id);
+      toast.success(res.message);
+      await load();
+    } catch (err) {
+      toast.error(apiErrorMessage(err));
+    } finally {
+      setSavingId(null);
+    }
+  };
+
   const columns: Column<Property>[] = [
     {
       key: "id",
@@ -139,6 +156,11 @@ function ListingsView() {
               </Link>
               <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
                 {r.is_vip && <Badge variant="warning">VIP</Badge>}
+                {r.is_featured && !r.is_vip && <Badge variant="warning">Онцгой</Badge>}
+                {r.is_urgent && <Badge variant="destructive">Яаралтай</Badge>}
+                {r.expires_at && !promoActiveUntil(r.expires_at) && (
+                  <Badge variant="destructive">Хугацаа дууссан</Badge>
+                )}
                 {r.is_verified && <Badge variant="info">Баталгаажсан</Badge>}
                 {(r.visibility_scopes || []).includes("public") ? null : <Badge variant="muted">Дотоод</Badge>}
                 <span className="truncate">{r.official_address}</span>
@@ -196,6 +218,32 @@ function ListingsView() {
           onChange={(next) => void handleStatusChange(r, next)}
         />
       ),
+    },
+    {
+      key: "promote",
+      header: "",
+      className: "w-px whitespace-nowrap",
+      cell: (r) => {
+        const expired = Boolean(r.expires_at && !promoActiveUntil(r.expires_at));
+        return (
+          <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+            {expired ? (
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={savingId === r.id}
+                onClick={() => void handleRenew(r)}
+              >
+                Сунгах
+              </Button>
+            ) : r.status === "active" ? (
+              <Button size="xs" variant="outline" onClick={() => setPromoting(r)}>
+                <Rocket /> Сурталчлах
+              </Button>
+            ) : null}
+          </div>
+        );
+      },
     },
   ];
 
@@ -282,6 +330,16 @@ function ListingsView() {
             </Button>
           </>
         }
+      />
+
+      <PromoteDialog
+        property={promoting}
+        open={promoting !== null}
+        onOpenChange={(o) => !o && setPromoting(null)}
+        onDone={(msg) => {
+          toast.success(msg);
+          void load();
+        }}
       />
 
       <ListingFormModal

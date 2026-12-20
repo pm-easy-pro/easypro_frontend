@@ -173,6 +173,16 @@ export interface Property {
   longitude?: string;
   is_verified: boolean;
   is_vip: boolean;
+  /** Онцгой (ангиллын дээд хэсэг) идэвхтэй эсэх */
+  is_featured?: boolean;
+  /** «Яаралтай» шошго идэвхтэй эсэх */
+  is_urgent?: boolean;
+  bumped_at?: string | null;
+  urgent_until?: string | null;
+  featured_until?: string | null;
+  vip_until?: string | null;
+  /** Зарын хугацаа дуусах огноо (багцаас хамаарна) */
+  expires_at?: string | null;
   views_count: number;
   status: string;
   status_display?: string;
@@ -270,16 +280,110 @@ export interface SubscriptionPackage {
   target_type: "individual" | "organization";
   target_type_display: string;
   price: string;
+  price_yearly: string | null;
   billing_period: "monthly" | "yearly";
   billing_period_display: string;
   max_listings: number;
   max_vip_listings: number;
+  listing_duration_days: number;
+  max_images: number;
+  allow_video: boolean;
+  bump_credits: number;
+  featured_credits: number;
+  vip_credits: number;
+  verification_credits: number;
+  seats: number;
+  profile_level: "basic" | "verified" | "brand";
+  crm_level: "none" | "views" | "leads" | "market";
+  xml_import: boolean;
   features: string[];
   is_popular: boolean;
   sort_order: number;
   is_active?: boolean;
   created_at?: string;
   updated_at?: string;
+}
+
+export type PromotionKind = "bump" | "urgent" | "featured" | "vip";
+
+export interface PromotionProduct {
+  id: number;
+  code: string;
+  name: string;
+  description: string;
+  kind: PromotionKind;
+  kind_display: string;
+  price: string;
+  duration_days: number;
+  quantity: number;
+  is_active: boolean;
+  sort_order: number;
+}
+
+export interface PlanCredit {
+  monthly: number;
+  used: number;
+  plan_remaining: number;
+  purchased: number;
+}
+
+export interface PlanUsage {
+  plan_name: string;
+  plan_slug: string;
+  is_paid: boolean;
+  active_listings: number;
+  max_listings: number;
+  listings_remaining: number;
+  listing_duration_days: number;
+  max_images: number;
+  allow_video: boolean;
+  seats: number;
+  seats_used: number;
+  profile_level: string;
+  crm_level: string;
+  credits: Record<"bump" | "featured" | "vip", PlanCredit>;
+  limits_enforced: boolean;
+}
+
+export interface BillingOrder {
+  id: number;
+  reference: string;
+  order_type: "subscription" | "promotion";
+  order_type_display: string;
+  package: number | null;
+  package_name: string | null;
+  billing_period: string;
+  product: number | null;
+  product_name: string | null;
+  property: number | null;
+  property_title: string | null;
+  description: string;
+  amount: string;
+  status: "pending" | "paid" | "cancelled";
+  status_display: string;
+  payment_method: string;
+  payment_method_display: string;
+  paid_at: string | null;
+  staff_note: string;
+  user_name: string | null;
+  user_phone: string;
+  agent_name: string | null;
+  created_at: string;
+}
+
+export interface PaymentInstructions {
+  bank_name: string;
+  account_number: string;
+  account_holder: string;
+  note: string;
+}
+
+export interface OrderResult {
+  message?: string;
+  applied?: boolean;
+  order: BillingOrder | null;
+  payment?: PaymentInstructions;
+  usage?: PlanUsage;
 }
 
 export interface Subscription {
@@ -290,6 +394,7 @@ export interface Subscription {
   started_at: string;
   expires_at: string;
   auto_renew: boolean;
+  billing_period?: "monthly" | "yearly";
   cancelled_at: string | null;
   days_remaining: number;
 }
@@ -309,9 +414,21 @@ export interface SubscriptionPackagePayload {
   description?: string;
   target_type: "individual" | "organization";
   price: number;
+  price_yearly?: number | null;
   billing_period: "monthly" | "yearly";
   max_listings: number;
   max_vip_listings: number;
+  listing_duration_days?: number;
+  max_images?: number;
+  allow_video?: boolean;
+  bump_credits?: number;
+  featured_credits?: number;
+  vip_credits?: number;
+  verification_credits?: number;
+  seats?: number;
+  profile_level?: string;
+  crm_level?: string;
+  xml_import?: boolean;
   features: string[];
   is_popular?: boolean;
   sort_order?: number;

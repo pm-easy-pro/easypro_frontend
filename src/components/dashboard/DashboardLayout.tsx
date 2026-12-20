@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Building2,
+  Banknote,
   ChevronDown,
   ChevronRight,
   CreditCard,
@@ -49,7 +50,8 @@ const SEGMENT_LABELS: Record<string, string> = {
   companies: "Компаниуд",
   agents: "Агентүүд",
   invites: "Урилга ба бүртгэл",
-  subscription: "Захиалга",
+  subscription: "Багц ба төлбөр",
+  orders: "Төлбөрүүд",
   packages: "Багцууд",
   profile: "Профайл",
 };
@@ -130,6 +132,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
     if (portal.mode === "agent") {
       main.push({ href: portalPath(p, "profile"), label: "Профайл", icon: User });
+      billing.push({ href: portalPath(p, "subscription"), label: "Багц ба төлбөр", icon: CreditCard });
     } else {
       if (portal.mode === "staff" && isStaff) {
         org.push({ href: portalPath(p, "companies"), label: "Компаниуд", icon: Building2 });
@@ -139,9 +142,10 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         org.push({ href: portalPath(p, "invites"), label: "Урилга ба бүртгэл", icon: Gift });
       }
       if (hasAgent) {
-        billing.push({ href: portalPath(p, "subscription"), label: "Захиалга", icon: CreditCard });
+        billing.push({ href: portalPath(p, "subscription"), label: "Багц ба төлбөр", icon: CreditCard });
       }
       if (portal.mode === "staff" && isStaff) {
+        billing.push({ href: portalPath(p, "orders"), label: "Төлбөрүүд", icon: Banknote });
         billing.push({ href: portalPath(p, "packages"), label: "Багцууд", icon: Package });
       }
     }

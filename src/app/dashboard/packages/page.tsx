@@ -3,6 +3,7 @@
 import { Loader2, Pencil, Plus, Power } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
+import { PromotionPricesTable } from "@/components/billing/PromotionPricesTable";
 import { ConfirmButton } from "@/components/erp/ConfirmButton";
 import { DataTable, type Column } from "@/components/erp/DataTable";
 import { Field } from "@/components/erp/Field";
@@ -29,6 +30,18 @@ interface PackageFormValues {
   billing_period: "monthly" | "yearly";
   max_listings: string;
   max_vip_listings: string;
+  price_yearly: string;
+  listing_duration_days: string;
+  max_images: string;
+  bump_credits: string;
+  featured_credits: string;
+  vip_credits: string;
+  verification_credits: string;
+  seats: string;
+  profile_level: string;
+  crm_level: string;
+  allow_video: boolean;
+  xml_import: boolean;
   featuresText: string;
   is_popular: boolean;
   sort_order: string;
@@ -44,6 +57,18 @@ const EMPTY: PackageFormValues = {
   billing_period: "monthly",
   max_listings: "5",
   max_vip_listings: "0",
+  price_yearly: "",
+  listing_duration_days: "30",
+  max_images: "10",
+  bump_credits: "0",
+  featured_credits: "0",
+  vip_credits: "0",
+  verification_credits: "0",
+  seats: "1",
+  profile_level: "basic",
+  crm_level: "none",
+  allow_video: false,
+  xml_import: false,
   featuresText: "",
   is_popular: false,
   sort_order: "0",
@@ -62,6 +87,18 @@ function toFormValues(pkg: SubscriptionPackage): PackageFormValues {
     billing_period: pkg.billing_period,
     max_listings: String(pkg.max_listings),
     max_vip_listings: String(pkg.max_vip_listings),
+    price_yearly: pkg.price_yearly ? String(Number(pkg.price_yearly)) : "",
+    listing_duration_days: String(pkg.listing_duration_days ?? 30),
+    max_images: String(pkg.max_images ?? 10),
+    bump_credits: String(pkg.bump_credits ?? 0),
+    featured_credits: String(pkg.featured_credits ?? 0),
+    vip_credits: String(pkg.vip_credits ?? 0),
+    verification_credits: String(pkg.verification_credits ?? 0),
+    seats: String(pkg.seats ?? 1),
+    profile_level: pkg.profile_level || "basic",
+    crm_level: pkg.crm_level || "none",
+    allow_video: Boolean(pkg.allow_video),
+    xml_import: Boolean(pkg.xml_import),
     featuresText: pkg.features.join("\n"),
     is_popular: pkg.is_popular,
     sort_order: String(pkg.sort_order),
@@ -79,6 +116,18 @@ function toPayload(v: PackageFormValues): SubscriptionPackagePayload {
     billing_period: v.billing_period,
     max_listings: Number(v.max_listings),
     max_vip_listings: Number(v.max_vip_listings || 0),
+    price_yearly: v.price_yearly.trim() ? Number(v.price_yearly) : null,
+    listing_duration_days: Number(v.listing_duration_days || 30),
+    max_images: Number(v.max_images || 10),
+    bump_credits: Number(v.bump_credits || 0),
+    featured_credits: Number(v.featured_credits || 0),
+    vip_credits: Number(v.vip_credits || 0),
+    verification_credits: Number(v.verification_credits || 0),
+    seats: Number(v.seats || 1),
+    profile_level: v.profile_level,
+    crm_level: v.crm_level,
+    allow_video: v.allow_video,
+    xml_import: v.xml_import,
     features: v.featuresText
       .split("\n")
       .map((f) => f.trim())
@@ -138,6 +187,18 @@ export default function DashboardPackagesPage() {
     if (!isNonNegInt(values.max_listings)) e.max_listings = "0 эсвэл түүнээс их бүхэл тоо";
     if (values.max_vip_listings && !isNonNegInt(values.max_vip_listings)) e.max_vip_listings = "Бүхэл тоо";
     if (values.sort_order && !isNonNegInt(values.sort_order)) e.sort_order = "Бүхэл тоо";
+    for (const k of [
+      "listing_duration_days",
+      "max_images",
+      "bump_credits",
+      "featured_credits",
+      "vip_credits",
+      "verification_credits",
+      "seats",
+    ] as const) {
+      if (values[k] && !isNonNegInt(values[k])) e[k] = "Бүхэл тоо";
+    }
+    if (values.price_yearly && !isNonNegInt(values.price_yearly)) e.price_yearly = "Бүхэл тоо";
     setErrors(e);
     if (Object.keys(e).length) return;
 
@@ -189,12 +250,26 @@ export default function DashboardPackagesPage() {
       cell: (r) => (
         <div className="leading-tight">
           <p className="tabular-nums">{formatPrice(r.price)}</p>
-          <p className="text-[11px] text-muted-foreground">{r.billing_period_display}</p>
+          <p className="text-[11px] text-muted-foreground">
+            {r.price_yearly ? `жил ${formatPrice(r.price_yearly)}` : "сар"}
+          </p>
         </div>
       ),
     },
     { key: "max", header: "Зар", align: "right", cell: (r) => <span className="tabular-nums">{r.max_listings}</span> },
-    { key: "vip", header: "VIP", align: "right", cell: (r) => <span className="tabular-nums">{r.max_vip_listings}</span> },
+    { key: "days", header: "Хоног", align: "right", cell: (r) => <span className="tabular-nums">{r.listing_duration_days}</span> },
+    { key: "img", header: "Зураг", align: "right", cell: (r) => <span className="tabular-nums">{r.max_images}{r.allow_video ? "+🎥" : ""}</span> },
+    {
+      key: "credits",
+      header: "Сэргээх / Онцгой / VIP",
+      align: "right",
+      cell: (r) => (
+        <span className="tabular-nums">
+          {r.bump_credits} / {r.featured_credits} / {r.vip_credits}
+        </span>
+      ),
+    },
+    { key: "seats", header: "Seat", align: "right", cell: (r) => <span className="tabular-nums">{r.seats}</span> },
     { key: "sort", header: "Эрэмбэ", align: "right", cell: (r) => <span className="tabular-nums">{r.sort_order}</span> },
     {
       key: "status",
@@ -240,12 +315,25 @@ export default function DashboardPackagesPage() {
     );
   }
 
-  const numberField = (key: "price" | "sort_order" | "max_listings" | "max_vip_listings", label: string, required?: boolean) => (
+  type NumKey =
+    | "price"
+    | "sort_order"
+    | "max_listings"
+    | "max_vip_listings"
+    | "price_yearly"
+    | "listing_duration_days"
+    | "max_images"
+    | "bump_credits"
+    | "featured_credits"
+    | "vip_credits"
+    | "verification_credits"
+    | "seats";
+  const numberField = (key: NumKey, label: string, required?: boolean) => (
     <Field label={label} required={required} error={errors[key]}>
       <Input
         type="number"
         min={0}
-        step={key === "price" ? 1000 : 1}
+        step={key === "price" || key === "price_yearly" ? 100 : 1}
         value={values[key]}
         onChange={(e) => set(key, e.target.value)}
         aria-invalid={Boolean(errors[key])}
@@ -266,6 +354,7 @@ export default function DashboardPackagesPage() {
       />
 
       <DataTable columns={columns} rows={packages} rowKey={(r) => r.id} loading={loading} emptyText="Багц байхгүй" />
+      <PromotionPricesTable />
 
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-lg">
@@ -302,24 +391,42 @@ export default function DashboardPackagesPage() {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Төлбөрийн хугацаа" required>
-                <Select
-                  value={values.billing_period}
-                  onValueChange={(v) => set("billing_period", v as PackageFormValues["billing_period"])}
-                >
+              {numberField("sort_order", "Эрэмбэ")}
+              {numberField("price", "Сарын үнэ (₮)", true)}
+              {numberField("price_yearly", "Жилийн үнэ (₮, хоосон = боломжгүй)")}
+              {numberField("max_listings", "Идэвхтэй зар", true)}
+              {numberField("listing_duration_days", "Зарын хугацаа (хоног)")}
+              {numberField("max_images", "Зураг / зар")}
+              {numberField("seats", "Хэрэглэгч (seat)")}
+              {numberField("bump_credits", "Сэргээх / сар")}
+              {numberField("featured_credits", "Онцгой / сар")}
+              {numberField("vip_credits", "VIP / сар")}
+              {numberField("verification_credits", "Баталгаажуулалт / сар")}
+              <Field label="Профайл">
+                <Select value={values.profile_level} onValueChange={(v) => set("profile_level", v)}>
                   <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="monthly">Сар бүр</SelectItem>
-                    <SelectItem value="yearly">Жил бүр</SelectItem>
+                    <SelectItem value="basic">Энгийн</SelectItem>
+                    <SelectItem value="verified">Баталгаажсан</SelectItem>
+                    <SelectItem value="brand">Баталгаажсан + брэнд</SelectItem>
                   </SelectContent>
                 </Select>
               </Field>
-              {numberField("price", "Үнэ (₮)", true)}
-              {numberField("sort_order", "Эрэмбэ")}
-              {numberField("max_listings", "Зарын хязгаар", true)}
-              {numberField("max_vip_listings", "VIP зарын хязгаар")}
+              <Field label="CRM, статистик">
+                <Select value={values.crm_level} onValueChange={(v) => set("crm_level", v)}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Байхгүй</SelectItem>
+                    <SelectItem value="views">Үзэлт</SelectItem>
+                    <SelectItem value="leads">Лид, хандалт, дуудлага</SelectItem>
+                    <SelectItem value="market">+ Зах зээлийн тайлан</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
             </div>
             <Field label="Онцлогууд" hint="Мөр бүрт нэг онцлог">
               <Textarea
@@ -332,6 +439,8 @@ export default function DashboardPackagesPage() {
             <div className="divide-y rounded-lg border">
               {(
                 [
+                  ["allow_video", "Видео, 360°", "Зарт видео оруулах эрх"],
+                  ["xml_import", "XML импорт", "Агентлагийн зар бөөнөөр оруулах"],
                   ["is_popular", "Түгээмэл", "Багц сонгох хэсэгт онцолж харуулна"],
                   ["is_active", "Идэвхтэй", "Идэвхгүй багцыг шинээр сонгох боломжгүй"],
                 ] as const
