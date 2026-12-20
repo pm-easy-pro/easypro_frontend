@@ -221,7 +221,7 @@ export function AgentCard({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <Link
-                href={`/agents/${agent.id}`}
+                href={`/companies/${agent.id}`}
                 className="text-lg font-bold text-slate-900 hover:text-[#183E95]"
               >
                 {companyName}
@@ -244,7 +244,7 @@ export function AgentCard({
         ) : null}
         <ContactActions
           phone={listingPhone || agent.phone}
-          listingsHref={`/agents/${agent.id}`}
+          listingsHref={`/companies/${agent.id}`}
         />
       </div>
     );
@@ -288,7 +288,7 @@ export function AgentCard({
             <p className="mt-1 text-sm text-slate-500">
               {org.id ? (
                 <Link
-                  href={`/agents/${org.id}`}
+                  href={`/companies/${org.id}`}
                   className="font-medium text-slate-600 hover:text-[#183E95] hover:underline"
                 >
                   {companyName}

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, LogOut, Plus, User } from "lucide-react";
+import { Bell, Building2, LogOut, Plus, User } from "lucide-react";
 
 import { EasyProLogoMark } from "@/components/layout/EasyProLogoMark";
 import { HeaderSearch } from "@/components/search/HeaderSearch";
@@ -35,6 +35,13 @@ export function SiteHeader() {
         </div>
 
         <div className="ml-auto flex shrink-0 items-center gap-2">
+          <Link
+            href="/companies"
+            className="hidden items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-white/90 transition hover:bg-white/10 lg:inline-flex"
+          >
+            <Building2 className="h-4 w-4" />
+            Компаниуд
+          </Link>
           <button
             type="button"
             className="hidden rounded-xl p-2 text-white/90 transition hover:bg-white/10 sm:inline-flex"

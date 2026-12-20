@@ -13,6 +13,7 @@ const FOOTER_LINKS = {
   Платформ: [
     { href: "/properties", label: "Үл хөдлөх" },
     { href: "/land", label: "Газар" },
+    { href: "/companies", label: "Компаниуд" },
     { href: "/pricing", label: "Үнэ, багц" },
     { href: "/login", label: "Нэвтрэх" },
     { href: "/login", label: "Бүртгүүлэх" },
