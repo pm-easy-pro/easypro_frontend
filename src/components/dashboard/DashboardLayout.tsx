@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Building2,
+  ChevronDown,
   ChevronRight,
   CreditCard,
   ExternalLink,
@@ -20,7 +21,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 
 import { EasyProLogoMark } from "@/components/layout/EasyProLogoMark";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -38,6 +39,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { getPostPropertyHref } from "@/lib/auth-routes";
 import { getMainSiteUrl } from "@/lib/portals";
+import { PROPERTY_CATEGORIES } from "@/lib/property-categories";
 import { cn } from "@/lib/utils";
 import { portalPath, usePortal } from "@/providers/PortalProvider";
 import { useAuth } from "@/providers/AuthProvider";
@@ -52,7 +54,50 @@ const SEGMENT_LABELS: Record<string, string> = {
   profile: "Профайл",
 };
 
-type NavItem = { href: string; label: string; icon: LucideIcon; external?: boolean };
+type NavItem = { href: string; label: string; icon: LucideIcon; external?: boolean; sub?: "listings" };
+
+/** "Зарууд" цэсний дэд холбоосууд: query параметрээр зарын жагсаалтыг шүүнэ. */
+const LISTING_VIEWS: { key: string; label: string; query: string }[] = [
+  { key: "all", label: "Бүх зар", query: "" },
+  { key: "internal", label: "Дотоод", query: "internal=1" },
+  { key: "old", label: "1 сар болсон", query: "older=30" },
+  ...PROPERTY_CATEGORIES.map((c) => ({ key: c.value, label: c.label, query: `type=${c.value}` })),
+];
+
+function activeListingView(params: URLSearchParams | null) {
+  if (!params) return "all";
+  if (params.get("internal") === "1") return "internal";
+  if (params.get("older")) return "old";
+  return params.get("type") || "all";
+}
+
+const navLinkClass =
+  "flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] font-medium text-sidebar-foreground outline-none transition-colors hover:bg-sidebar-accent hover:text-white focus-visible:bg-sidebar-accent";
+
+function ListingSubNav({ base, onNavigate }: { base: string; onNavigate: () => void }) {
+  const params = useSearchParams();
+  const active = activeListingView(params);
+  return (
+    <div className="ml-[17px] space-y-px border-l border-sidebar-border py-0.5 pl-2">
+      {LISTING_VIEWS.map((v, i) => (
+        <div key={v.key}>
+          {i === 3 ? <div className="my-1 h-px bg-sidebar-border" /> : null}
+          <Link
+            href={v.query ? `${base}?${v.query}` : base}
+            onClick={onNavigate}
+            className={cn(
+              navLinkClass,
+              "h-7 text-[12.5px] font-normal",
+              v.key === active && "bg-sidebar-accent font-medium text-white",
+            )}
+          >
+            {v.label}
+          </Link>
+        </div>
+      ))}
+    </div>
+  );
+}
 type NavGroup = { label: string; items: NavItem[] };
 
 function isExternal(href: string) {
@@ -67,6 +112,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
   const portal = usePortal();
 
+  const [listingsOpen, setListingsOpen] = useState(() => pathname.includes("/listings"));
   const isStaff = Boolean(user?.is_staff);
   const isOrg = user?.agent_profile?.agent_type === "organization";
   const isCompanyAdmin = Boolean(user?.is_company_admin) || isOrg;
@@ -77,7 +123,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     const p = portal.basePath;
     const main: NavItem[] = [
       { href: p, label: "Тойм", icon: LayoutDashboard },
-      { href: portalPath(p, "listings"), label: "Зарууд", icon: List },
+      { href: portalPath(p, "listings"), label: "Зарууд", icon: List, sub: "listings" },
     ];
     const org: NavItem[] = [];
     const billing: NavItem[] = [];
@@ -158,28 +204,55 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           {group.items.map((item) => {
             const active = item.href === activeHref;
             const Icon = item.icon;
+            const hasSub = item.sub === "listings" && !compact;
             const link = (
               <Link
                 key={item.href}
                 href={item.href}
-                onClick={() => setMobileOpen(false)}
+                onClick={() => {
+                  if (hasSub) setListingsOpen(true);
+                  setMobileOpen(false);
+                }}
                 className={cn(
-                  "flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-white",
-                  active && "bg-sidebar-accent text-white shadow-[inset_2px_0_0_0_#fbbf24]",
+                  navLinkClass,
+                  active && (hasSub ? "text-white" : "bg-sidebar-accent text-white"),
                   compact && "justify-center px-0",
+                  hasSub && "flex-1",
                 )}
               >
                 <Icon className="size-4 shrink-0" />
                 {!compact && <span className="truncate">{item.label}</span>}
               </Link>
             );
-            return compact ? (
-              <Tooltip key={item.href}>
-                <TooltipTrigger asChild>{link}</TooltipTrigger>
-                <TooltipContent side="right">{item.label}</TooltipContent>
-              </Tooltip>
-            ) : (
-              link
+            if (compact) {
+              return (
+                <Tooltip key={item.href}>
+                  <TooltipTrigger asChild>{link}</TooltipTrigger>
+                  <TooltipContent side="right">{item.label}</TooltipContent>
+                </Tooltip>
+              );
+            }
+            if (!hasSub) return link;
+            return (
+              <div key={item.href}>
+                <div className="flex items-center gap-0.5">
+                  {link}
+                  <button
+                    type="button"
+                    aria-label={listingsOpen ? "Хураах" : "Задлах"}
+                    aria-expanded={listingsOpen}
+                    onClick={() => setListingsOpen((v) => !v)}
+                    className="flex size-8 shrink-0 items-center justify-center rounded-md text-sidebar-foreground/70 outline-none hover:bg-sidebar-accent hover:text-white focus-visible:bg-sidebar-accent"
+                  >
+                    <ChevronDown className={cn("size-3.5 transition-transform", !listingsOpen && "-rotate-90")} />
+                  </button>
+                </div>
+                {listingsOpen ? (
+                  <Suspense fallback={null}>
+                    <ListingSubNav base={item.href} onNavigate={() => setMobileOpen(false)} />
+                  </Suspense>
+                ) : null}
+              </div>
             );
           })}
         </div>

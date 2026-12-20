@@ -527,6 +527,8 @@ export async function fetchManageProperties(params?: {
   listing_type?: string;
   property_type?: string;
   status?: string;
+  internal?: boolean;
+  older_than_days?: number;
   page?: number;
   page_size?: number;
 }) {
