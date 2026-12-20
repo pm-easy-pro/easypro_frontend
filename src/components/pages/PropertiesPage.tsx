@@ -94,7 +94,13 @@ export function PropertiesPage({ catalog = "real_estate" }: PropertiesPageProps)
     if (isLandCatalog) {
       return { ...filters, property_type: "land" };
     }
-    return { ...filters, exclude_property_type: "land" };
+    // The Зарна/Түрээслүүлнэ tabs show "Зарна" when nothing is chosen, so the
+    // list must match it instead of mixing sale and rent listings.
+    return {
+      ...filters,
+      listing_type: filters.listing_type || "sell",
+      exclude_property_type: "land",
+    };
   }, [filters, isLandCatalog]);
 
   const loadProperties = useCallback(async () => {

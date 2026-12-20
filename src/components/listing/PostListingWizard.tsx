@@ -120,6 +120,9 @@ function optionalInt(value: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** Required form fields that are hidden inputs driven by card pickers. */
+const HIDDEN_REQUIRED_FIELDS = new Set(["land_right_type", "land_use_type"]);
+
 const STEPS = [
   { key: "type", title: "Төрөл", hint: "Зарна эсвэл түрээс", icon: CircleDollarSign },
   { key: "location", title: "Байршил", hint: "Хаяг, газрын зураг", icon: MapPin },
@@ -595,16 +598,23 @@ function StepHeader({
 function FieldSection({
   title,
   children,
+  error,
 }: {
   title: string;
   children: ReactNode;
+  error?: string | null;
 }) {
   return (
-    <section className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 sm:p-5">
+    <section
+      className={`rounded-2xl border p-4 sm:p-5 ${
+        error ? "border-red-300 bg-red-50/40" : "border-slate-100 bg-slate-50/70"
+      }`}
+    >
       <p className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
         {title}
       </p>
       {children}
+      {error ? <p className="mt-2 text-sm font-medium text-red-600">{error}</p> : null}
     </section>
   );
 }
@@ -643,6 +653,8 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
   const [mapPos, setMapPos] = useState<LatLng | null>(null);
   const [geocodeStatus, setGeocodeStatus] = useState<GeocodeStatus>("idle");
   const [titleManual, setTitleManual] = useState(false);
+  /** Errors for required fields that are rendered as hidden inputs (card pickers). */
+  const [hiddenFieldErrors, setHiddenFieldErrors] = useState<Record<string, string>>({});
   const router = useRouter();
   const { user, loading } = useAuth();
   const listingsPortalPath = user?.is_company_admin
@@ -895,10 +907,39 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
         messageApi.warning("Газрын зураг дээр байршлаа тэмдэглэнэ үү");
         return;
       }
+      setHiddenFieldErrors({});
       setStep((s) => Math.min(s + 1, STEPS.length - 1));
       window.scrollTo({ top: 0, behavior: "smooth" });
-    } catch {
-      messageApi.warning("Шаардлагатай талбаруудыг бөглөнө үү");
+    } catch (err) {
+      const errorFields =
+        (err as { errorFields?: { name: (string | number)[]; errors: string[] }[] })
+          ?.errorFields || [];
+      const hidden: Record<string, string> = {};
+      for (const f of errorFields) {
+        const key = f.name.join(".");
+        if (HIDDEN_REQUIRED_FIELDS.has(key) && f.errors[0]) hidden[key] = f.errors[0];
+      }
+      setHiddenFieldErrors(hidden);
+      const firstMessages = errorFields
+        .map((f) => f.errors[0])
+        .filter(Boolean)
+        .slice(0, 3);
+      messageApi.warning(
+        firstMessages.length
+          ? firstMessages.join(" · ")
+          : "Шаардлагатай талбаруудыг бөглөнө үү",
+      );
+      const first = errorFields[0];
+      if (first) {
+        const key = first.name.join(".");
+        if (!HIDDEN_REQUIRED_FIELDS.has(key)) {
+          form.scrollToField(first.name, { block: "center", behavior: "smooth" });
+        } else {
+          document
+            .querySelector(`[data-required-section="${key}"]`)
+            ?.scrollIntoView({ block: "center", behavior: "smooth" });
+        }
+      }
     }
   };
 
@@ -1875,8 +1916,11 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                               <Input />
                             </Form.Item>
 
-                            <FieldSection title="Эрхийн төрөл">
-                              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                            <FieldSection
+                              title="Эрхийн төрөл"
+                              error={landRightType ? null : hiddenFieldErrors.land_right_type}
+                            >
+                              <div data-required-section="land_right_type" className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                                 {LAND_RIGHT_OPTIONS.map((opt) => {
                                   const Icon = LAND_RIGHT_ICONS[opt.value] || FileBadge;
                                   return (
@@ -1931,8 +1975,11 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                               ) : null}
                             </FieldSection>
 
-                            <FieldSection title="Газар ашиглалтын төрөл">
-                              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                            <FieldSection
+                              title="Газар ашиглалтын төрөл"
+                              error={landUseType ? null : hiddenFieldErrors.land_use_type}
+                            >
+                              <div data-required-section="land_use_type" className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                                 {LAND_USE_OPTIONS.map((opt) => {
                                   const Icon = LAND_USE_ICONS[opt.value] || Layers;
                                   return (

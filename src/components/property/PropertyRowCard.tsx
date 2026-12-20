@@ -30,6 +30,7 @@ import {
   isLandProperty,
 } from "@/lib/format";
 import { getLandRightLabel, getLandUseLabel } from "@/lib/land-options";
+import { showsRoomCount } from "@/lib/category-specs";
 import type { Property } from "@/types";
 
 interface PropertyRowCardProps {
@@ -148,10 +149,12 @@ export function PropertyRowCard({ property }: PropertyRowCardProps) {
                 </>
               ) : (
                 <>
-                  <span className="inline-flex items-center gap-1.5 font-medium">
-                    <BedDouble className="h-4 w-4 text-[#183E95]/70" />
-                    {property.room_count} өрөө
-                  </span>
+                  {showsRoomCount(property.property_type) ? (
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <BedDouble className="h-4 w-4 text-[#183E95]/70" />
+                      {property.room_count} өрөө
+                    </span>
+                  ) : null}
                   {floorLabel && (
                     <span className="inline-flex items-center gap-1.5 font-medium">
                       <Layers className="h-4 w-4 text-[#183E95]/70" />

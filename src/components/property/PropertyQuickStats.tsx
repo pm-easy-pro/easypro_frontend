@@ -2,6 +2,7 @@ import { Bath, BedDouble, Calendar, FileText, Layers, Maximize2, ScrollText, Tre
 
 import { formatArea, formatFloor, isLandProperty } from "@/lib/format";
 import { getLandRightLabel, getLandUseLabel, landRightNeedsContract } from "@/lib/land-options";
+import { showsRoomCount } from "@/lib/category-specs";
 import type { Property } from "@/types";
 
 interface PropertyQuickStatsProps {
@@ -47,7 +48,9 @@ export function PropertyQuickStats({ property }: PropertyQuickStatsProps) {
           : null,
       ]
     : [
-        { icon: BedDouble, label: "Өрөө", value: `${property.room_count}` },
+        showsRoomCount(property.property_type)
+          ? { icon: BedDouble, label: "Өрөө", value: `${property.room_count}` }
+          : null,
         { icon: Maximize2, label: "Талбай", value: formatArea(property.area_m2) },
         floorLabel ? { icon: Layers, label: "Давхар", value: floorLabel } : null,
         property.bathroom_count != null
