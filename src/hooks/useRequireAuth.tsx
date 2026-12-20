@@ -29,9 +29,12 @@ export function useRequireAuth(fallback = "/login") {
   return { user, loading };
 }
 
-export function AuthLoadingScreen() {
+export function AuthLoadingScreen({ portal = false }: { portal?: boolean } = {}) {
   return (
-    <div className="flex min-h-[60vh] items-center justify-center">
+    <div
+      data-portal-shell={portal ? "" : undefined}
+      className={portal ? "flex min-h-dvh items-center justify-center bg-slate-50" : "flex min-h-[60vh] items-center justify-center"}
+    >
       <Spin size="large" />
     </div>
   );

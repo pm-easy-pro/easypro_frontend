@@ -154,3 +154,8 @@ body {
   background: #cbd5e1;
   border-radius: 999px;
 }
+
+/* Hide the public site header inside dashboard / portal shells (also on subdomains). */
+body:has([data-portal-shell]) [data-site-header] {
+  display: none;
+}
