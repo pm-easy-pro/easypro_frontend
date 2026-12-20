@@ -71,7 +71,9 @@ function ProfileSetupForm() {
   const searchParams = useSearchParams();
   const inviteFromUrl = searchParams.get("invite");
   const isInviteFlow = Boolean(inviteFromUrl);
-  const [profileType, setProfileType] = useState<ProfileType>("owner");
+  const [profileType, setProfileType] = useState<ProfileType>(
+    searchParams.get("type") === "agent" ? "agent" : "owner",
+  );
   const [submitting, setSubmitting] = useState(false);
   const [inviteOrg, setInviteOrg] = useState<string | null>(null);
   const [inviteValid, setInviteValid] = useState<boolean | null>(null);
