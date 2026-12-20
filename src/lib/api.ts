@@ -737,3 +737,50 @@ export async function updatePromotionProduct(id: number, payload: Partial<Promot
   );
   return data;
 }
+
+export interface PackageReport {
+  package: SubscriptionPackage;
+  stats: {
+    active_subscribers: number;
+    yearly_subscribers: number;
+    total_subscriptions: number;
+    cancelled: number;
+    expired: number;
+    expiring_7d: number;
+    revenue_total: string | number;
+    revenue_this_month: string | number;
+    pending_orders: number;
+    pending_amount: string | number;
+    mrr: string | number;
+  };
+  months: { month: string; revenue: string | number; paid_orders: number; new_subscriptions: number }[];
+  subscribers: {
+    id: number;
+    agent_id: number;
+    agent_name: string;
+    agent_type: "individual" | "organization";
+    phone: string;
+    billing_period: "monthly" | "yearly";
+    started_at: string;
+    expires_at: string;
+    days_remaining: number;
+    active_listings: number;
+  }[];
+  recent_orders: BillingOrder[];
+}
+
+export async function fetchPackageReport(id: number | string) {
+  const { data } = await api.get<PackageReport>(`/subscriptions/packages/manage/${id}/report/`);
+  return data;
+}
+
+export async function assignPackage(
+  id: number,
+  payload: { agent_id: number; billing_period: "monthly" | "yearly"; amount?: number; note?: string },
+) {
+  const { data } = await api.post<{ message: string }>(
+    `/subscriptions/packages/manage/${id}/assign/`,
+    payload,
+  );
+  return data;
+}

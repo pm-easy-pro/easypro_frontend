@@ -1,6 +1,7 @@
 "use client";
 
-import { Loader2, Pencil, Plus, Power } from "lucide-react";
+import Link from "next/link";
+import { BarChart3, Loader2, Pencil, Plus, Power } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { PromotionPricesTable } from "@/components/billing/PromotionPricesTable";
@@ -19,6 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { createPackage, deletePackage, fetchManagePackages, updatePackage } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/utils";
 import { useAuth } from "@/providers/AuthProvider";
+import { portalPath, usePortal } from "@/providers/PortalProvider";
 import type { SubscriptionPackage, SubscriptionPackagePayload } from "@/types";
 
 interface PackageFormValues {
@@ -143,6 +145,8 @@ const isNonNegInt = (s: string) => /^\d+$/.test(s.trim());
 export default function DashboardPackagesPage() {
   const { user } = useAuth();
   const isStaff = Boolean(user?.is_staff);
+  const portal = usePortal();
+  const reportHref = (id: number) => portalPath(portal.basePath, `packages/${id}`);
   const [packages, setPackages] = useState<SubscriptionPackage[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
@@ -237,7 +241,9 @@ export default function DashboardPackagesPage() {
       header: "Нэр",
       cell: (r) => (
         <div className="flex items-center gap-1.5">
-          <span className="font-medium">{r.name}</span>
+          <Link href={reportHref(r.id)} className="font-medium text-primary hover:underline">
+            {r.name}
+          </Link>
           {r.is_popular ? <Badge variant="warning">Түгээмэл</Badge> : null}
         </div>
       ),
@@ -282,6 +288,11 @@ export default function DashboardPackagesPage() {
       align: "right",
       cell: (r) => (
         <div className="flex justify-end gap-0.5">
+          <Button size="icon-sm" variant="ghost" aria-label="Тайлан" asChild>
+            <Link href={reportHref(r.id)}>
+              <BarChart3 />
+            </Link>
+          </Button>
           <Button size="icon-sm" variant="ghost" aria-label="Засах" onClick={() => openForm(r)}>
             <Pencil />
           </Button>
@@ -345,7 +356,7 @@ export default function DashboardPackagesPage() {
     <div>
       <PageHeader
         title="Багцууд"
-        description="Захиалгын багцуудыг үүсгэх, засах, идэвхгүй болгох"
+        description="Багц үүсгэх, засах, идэвхгүй болгох. Нэр дээр дарж тайланг харна."
         actions={
           <Button size="sm" onClick={() => openForm(null)}>
             <Plus /> Шинэ багц
