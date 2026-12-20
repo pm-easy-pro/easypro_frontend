@@ -154,7 +154,7 @@ function LoginPageContent() {
   const submitPhone = async () => {
     resetMessages();
     if (phone.length !== 8) {
-      setError("Утасны дугаар 8 оронтой байна");
+      setError("Утасны дугаараа бүтэн оруулна уу");
       return;
     }
     setBusy(true);
@@ -196,7 +196,7 @@ function LoginPageContent() {
         setStep("otp");
         return;
       }
-      setError(errorDetail(err, "SMS илгээхэд алдаа гарлаа. Дахин оролдоно уу."));
+      setError(errorDetail(err, "Код илгээж чадсангүй. Дахин оролдоно уу."));
     }
   };
 
@@ -213,9 +213,9 @@ function LoginPageContent() {
       const detail = errorDetail(err, "Код буруу байна");
       if (status === 403) {
         if (detail.includes("company")) {
-          setPortalHint({ href: getCompanyPortalUrl("/login"), label: "Компанийн порталаар нэвтрэх" });
+          setPortalHint({ href: getCompanyPortalUrl("/login"), label: "Компаниар нэвтрэх" });
         } else if (detail.includes("dashboard")) {
-          setPortalHint({ href: `${getPortalOrigin("dashboard")}/login`, label: "Админ самбараар нэвтрэх" });
+          setPortalHint({ href: `${getPortalOrigin("dashboard")}/login`, label: "Админаар нэвтрэх" });
         }
       }
       setError(detail);
@@ -295,7 +295,7 @@ function LoginPageContent() {
     try {
       if (pinSmsMode === "setup") await setupAgentPin(payload);
       else await resetAgentPin(payload);
-      message.success("PIN хадгалагдлаа. Дараа нь энэ PIN-ээр нэвтэрнэ.");
+      message.success("PIN хадгалагдлаа");
     } catch (err) {
       setError(errorDetail(err, "Алдаа гарлаа"));
       setPin("");
@@ -315,7 +315,7 @@ function LoginPageContent() {
     setBusy(true);
     try {
       const me = await updateProfile({ profile_type: "owner", first_name: first });
-      message.success("Бүртгэл бэлэн боллоо");
+      message.success("Тавтай морил!");
       goAfterAuth(me);
     } catch (err) {
       setError(errorDetail(err, "Хадгалахад алдаа гарлаа"));
@@ -343,33 +343,33 @@ function LoginPageContent() {
 
   const heading: Record<Step, { title: string; subtitle: React.ReactNode }> = {
     phone: {
-      title: "Нэвтрэх эсвэл бүртгүүлэх",
-      subtitle: "Утасны дугаараа оруулаад SMS кодоор орно. Анх удаа бол бүртгэл автоматаар үүснэ.",
+      title: "Тавтай морил",
+      subtitle: "",
     },
     otp: {
       title: "SMS код оруулах",
       subtitle: (
         <>
-          <span className="font-semibold text-slate-800">{formatPhone(phone)}</span> руу 6 оронтой код илгээлээ
+          <span className="font-semibold text-slate-800">{formatPhone(phone)}</span> дугаарт ирсэн кодыг оруулна уу
         </>
       ),
     },
     pin: {
       title: displayName ? `Сайн байна уу, ${displayName}` : "Агент нэвтрэх",
-      subtitle: "6 оронтой PIN кодоо оруулна уу",
+      subtitle: "PIN кодоо оруулна уу",
     },
     "pin-sms": {
       title: pinSmsMode === "setup" ? "PIN тохируулах" : "PIN сэргээх",
       subtitle: (
         <>
-          <span className="font-semibold text-slate-800">{formatPhone(phone)}</span> руу ирсэн SMS
-          код, дараа нь шинэ PIN-ээ оруулна уу
+          <span className="font-semibold text-slate-800">{formatPhone(phone)}</span> дугаарт ирсэн
+          кодыг оруулаад шинэ PIN үүсгэнэ үү
         </>
       ),
     },
     name: {
-      title: "Бараг боллоо!",
-      subtitle: "Таныг юу гэж дуудах вэ? Зар, мессеж дээр энэ нэр харагдана.",
+      title: "Таны нэр",
+      subtitle: "Таныг хэн гэж дуудах вэ?",
     },
   };
 
@@ -417,7 +417,9 @@ function LoginPageContent() {
                 <h1 className="text-[28px] font-bold leading-tight tracking-tight text-slate-900">
                   {title}
                 </h1>
-                <p className="mt-2 text-[15px] leading-relaxed text-slate-500">{subtitle}</p>
+                {subtitle ? (
+                  <p className="mt-2 text-[15px] leading-relaxed text-slate-500">{subtitle}</p>
+                ) : null}
 
                 <div className="mt-8">
                   {view === "phone" ? (
@@ -565,9 +567,6 @@ function LoginPageContent() {
                           disabled={busy}
                           invalid={Boolean(error)}
                         />
-                        <p className="mt-2 text-xs text-slate-400">
-                          Дараагийн удаа зөвхөн энэ PIN-ээр нэвтэрнэ, SMS хэрэггүй.
-                        </p>
                       </div>
                       <div>
                         <ErrorText error={error} />
@@ -590,7 +589,7 @@ function LoginPageContent() {
                         void submitName();
                       }}
                     >
-                      <label htmlFor="name" className="mb-2 block text-sm font-medium text-slate-700">
+                      <label htmlFor="name" className="sr-only">
                         Нэр
                       </label>
                       <div
@@ -617,12 +616,12 @@ function LoginPageContent() {
                         Дуусгах
                       </PrimaryButton>
                       <div className="mt-6 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
-                        Компанийн урилгын код байгаа юу?{" "}
+                        Агент уу?{" "}
                         <Link
                           href="/profile/setup?type=agent"
                           className="font-semibold text-[#183E95] hover:underline"
                         >
-                          Агентаар бүртгүүлэх
+                          Урилгын кодоор нэгдэх
                         </Link>
                       </div>
                       <button
@@ -706,7 +705,7 @@ function DebugCode({ code }: { code: string | null }) {
   if (!code) return null;
   return (
     <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-center text-xs text-amber-800">
-      Туршилтын код: <span className="font-mono font-bold">{code}</span>
+      Код: <span className="font-mono font-bold">{code}</span>
     </p>
   );
 }
@@ -766,12 +765,9 @@ function BrandPanel() {
           <br />
           <span className="text-amber-300">Бүх үйлчилгээ.</span>
         </h2>
-        <p className="mt-5 text-base leading-relaxed text-white/75">
-          Нууц үг санах хэрэггүй. Утсандаа ирсэн кодоор хэдхэн секундэд нэвтэрч, зараа нийтэлнэ.
-        </p>
         <ul className="mt-8 space-y-3.5">
           {[
-            { icon: Home, text: "Байр, байшин, газраа хэдхэн алхмаар зарлах" },
+            { icon: Home, text: "Байр, байшин, газраа зарлах" },
             { icon: Search, text: "Өөрийн заруудаа нэг дороос удирдах" },
             { icon: BadgeCheck, text: "Агент, компанитай шууд холбогдох" },
           ].map(({ icon: Icon, text }) => (

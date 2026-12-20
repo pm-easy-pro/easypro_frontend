@@ -150,7 +150,7 @@ function ProfileSetupForm() {
       );
       message.success(
         profileType === "agent"
-          ? "Профайл илгээгдлээ — company admin зөвшөөрнө"
+          ? "Хүсэлт илгээгдлээ. Компани зөвшөөрөхийг хүлээнэ үү"
           : "Профайл хадгалагдлаа",
       );
       const dest = getPostAuthPath(me);
@@ -237,7 +237,7 @@ function ProfileSetupForm() {
               desc:
                 profileType === "owner"
                   ? "Шууд зар нийтэлнэ"
-                  : "Admin зөвшөөрсний дараа идэвхжинэ",
+                  : "Компани зөвшөөрсний дараа идэвхжинэ",
               done: false,
             },
           ].map((item, i) => (
@@ -414,7 +414,7 @@ function ProfileSetupForm() {
                       </p>
                     ) : (
                       <p className="mb-3 text-xs text-slate-500">
-                        Company admin-аас авсан кодоо оруулна уу
+                        Компаниасаа авсан кодоо оруулна уу
                       </p>
                     )}
                     <Form.Item
@@ -501,7 +501,7 @@ function ProfileSetupForm() {
               <BadgeCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#183E95]" />
               {profileType === "owner"
                 ? "Дараагийн алхам: зар нэмэх хуудас руу шилжинэ."
-                : "Company admin зөвшөөрсний дараа зар нэмэх боломжтой болно."}
+                : "Компани зөвшөөрсний дараа зар нэмэх боломжтой болно."}
             </motion.p>
 
             <Button
