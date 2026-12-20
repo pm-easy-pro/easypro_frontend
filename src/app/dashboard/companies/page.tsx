@@ -27,6 +27,7 @@ import {
 } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/utils";
 import { useAuth } from "@/providers/AuthProvider";
+import { portalPath, usePortal } from "@/providers/PortalProvider";
 import type { Agent, AgentCompanyPayload } from "@/types";
 
 interface CompanyFormValues {
@@ -80,6 +81,7 @@ const nameOf = (c: Agent) => c.company_name || c.display_label || "?";
 
 export default function DashboardCompaniesPage() {
   const { user } = useAuth();
+  const portal = usePortal();
   const isStaff = Boolean(user?.is_staff);
 
   const [companies, setCompanies] = useState<Agent[]>([]);
@@ -212,7 +214,7 @@ export default function DashboardCompaniesPage() {
             <AvatarFallback className="rounded-md text-[10px]">{nameOf(r).slice(0, 2).toUpperCase()}</AvatarFallback>
           </Avatar>
           <div className="min-w-0">
-            <Link href={`/agents/${r.id}`} className="block truncate font-medium text-primary hover:underline">
+            <Link href={portalPath(portal.basePath, `companies/${r.id}`)} className="block truncate font-medium text-primary hover:underline">
               {nameOf(r)}
             </Link>
             {r.address ? <p className="max-w-64 truncate text-[11px] text-muted-foreground">{r.address}</p> : null}
@@ -285,7 +287,7 @@ export default function DashboardCompaniesPage() {
             </ConfirmButton>
           </div>
         ) : (
-          <Link href={`/agents/${r.id}`} className="text-xs text-primary hover:underline">
+          <Link href={portalPath(portal.basePath, `companies/${r.id}`)} className="text-xs text-primary hover:underline">
             Дэлгэрэнгүй
           </Link>
         ),

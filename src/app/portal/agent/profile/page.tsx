@@ -13,6 +13,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/sonner";
 import { Textarea } from "@/components/ui/textarea";
+import { getMainSiteUrl } from "@/lib/portals";
 import { apiErrorMessage } from "@/lib/utils";
 import { useAuth } from "@/providers/AuthProvider";
 
@@ -107,7 +108,7 @@ export default function AgentPortalProfilePage() {
         actions={
           profile?.id ? (
             <Button size="sm" variant="outline" asChild>
-              <Link href={`/agents/${profile.id}`}>
+              <Link href={getMainSiteUrl(`/agents/${profile.id}`)}>
                 <ExternalLink /> Нийтэд харагдах профайл
               </Link>
             </Button>

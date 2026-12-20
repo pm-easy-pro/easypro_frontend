@@ -44,6 +44,7 @@ export interface Agent {
   title?: string;
   display_label: string;
   organization_name?: string | null;
+  organization?: number | null;
   organization_detail?: OrganizationBrief | null;
   phone: string;
   contact_phones?: string[];

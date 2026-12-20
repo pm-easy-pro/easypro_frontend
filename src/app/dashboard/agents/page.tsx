@@ -25,6 +25,7 @@ import { toast } from "@/components/ui/sonner";
 import { fetchManageAgents, staffSetAgentPin } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/utils";
 import { useAuth } from "@/providers/AuthProvider";
+import { portalPath, usePortal } from "@/providers/PortalProvider";
 import type { Agent } from "@/types";
 
 type MembershipFilter = "pending" | "approved" | "denied";
@@ -39,6 +40,7 @@ function MembershipBadge({ agent }: { agent: Agent }) {
 
 export default function DashboardAgentsPage() {
   const { user } = useAuth();
+  const portal = usePortal();
   const isStaff = Boolean(user?.is_staff);
   const canManage = isStaff || Boolean(user?.is_company_admin);
 
@@ -114,7 +116,7 @@ export default function DashboardAgentsPage() {
             <AvatarFallback className="text-[10px]">{agentName(r).slice(0, 2).toUpperCase()}</AvatarFallback>
           </Avatar>
           <div className="min-w-0">
-            <Link href={`/agents/${r.id}`} className="block truncate font-medium text-primary hover:underline">
+            <Link href={portalPath(portal.basePath, `agents/${r.id}`)} className="block truncate font-medium text-primary hover:underline">
               {agentName(r)}
             </Link>
             {r.username ? <p className="text-[11px] text-muted-foreground">@{r.username}</p> : null}
@@ -144,7 +146,7 @@ export default function DashboardAgentsPage() {
             <KeyRound /> {r.has_pin ? "PIN солих" : "PIN тохируулах"}
           </Button>
           <Button size="xs" variant="ghost" asChild>
-            <Link href={`/agents/${r.id}`}>Дэлгэрэнгүй</Link>
+            <Link href={portalPath(portal.basePath, `agents/${r.id}`)}>Дэлгэрэнгүй</Link>
           </Button>
         </div>
       ),
