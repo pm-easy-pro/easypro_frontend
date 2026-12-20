@@ -8,6 +8,9 @@ import {
   compactSelectClass,
   PriceRangeSelect,
 } from "@/components/search/PriceRangeSelect";
+import { CategoryFilterField } from "@/components/search/CategoryFilterFields";
+import { activeCategoryFilters, categoryFilters } from "@/lib/category-filters";
+import { showsRoomCount } from "@/lib/category-specs";
 import type { FilterOptions, PropertyFilters } from "@/types";
 
 interface CompactFilterBarProps {
@@ -40,6 +43,13 @@ export function CompactFilterBar({
   hidePaymentTerms,
 }: CompactFilterBarProps) {
   const landMode = hidePropertyType && hideRoomCount;
+  const categoryType = landMode ? "land" : filters.property_type;
+  // Өрөөгүй ангилалд (оффис, объект ...) өрөөний оронд гол шүүлтүүрийг харуулна.
+  const roomsApply = !filters.property_type || showsRoomCount(filters.property_type);
+  const primaryDef = !landMode && !roomsApply
+    ? categoryFilters(filters.property_type).find((d) => d.kind === "choice")
+    : undefined;
+  const advancedCount = activeCategoryFilters(categoryType, filters).length;
 
   return (
     <div className="rounded-xl border border-slate-200/80 bg-slate-50/90 px-2 py-1.5">
@@ -64,7 +74,17 @@ export function CompactFilterBar({
             />
           ) : null}
 
-          {!hideRoomCount ? (
+          {primaryDef ? (
+            <CategoryFilterField
+              def={primaryDef}
+              values={filters}
+              inline
+              selectClassName={selectClass}
+              onChange={(next) => onChange({ ...next, page: undefined })}
+            />
+          ) : null}
+
+          {!hideRoomCount && roomsApply ? (
             <Select
               allowClear
               placeholder="Өрөө"
@@ -116,6 +136,11 @@ export function CompactFilterBar({
           className="!h-8 shrink-0 !rounded-lg !text-xs"
         >
           Бусад
+          {advancedCount ? (
+            <span className="ml-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#183E95] px-1 text-[10px] font-semibold text-white">
+              {advancedCount}
+            </span>
+          ) : null}
         </Button>
       </div>
     </div>
