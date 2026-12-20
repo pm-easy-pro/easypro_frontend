@@ -7,6 +7,7 @@ import { Search, X } from "lucide-react";
 import { CategoryFilter } from "@/components/search/CategoryFilter";
 import { ListingTypeTabs } from "@/components/search/ListingTypeTabs";
 import { fetchFilterOptions } from "@/lib/api";
+import { DEFAULT_PROPERTY_TYPES, displayCategories } from "@/lib/property-categories";
 import type { FilterOption } from "@/types";
 
 const ROOM_OPTIONS = [
@@ -19,14 +20,6 @@ const ROOM_OPTIONS = [
 const DEFAULT_LISTING_TYPES: FilterOption[] = [
   { value: "sell", label: "Худалдах" },
   { value: "rent", label: "Түрээслэх" },
-];
-
-const DEFAULT_PROPERTY_TYPES: FilterOption[] = [
-  { value: "apartment", label: "Орон сууц" },
-  { value: "house", label: "Гэр" },
-  { value: "office", label: "Оффис" },
-  { value: "commercial", label: "Үйлчилгээний байр" },
-  { value: "land", label: "Газар" },
 ];
 
 export function HeaderSearch() {
@@ -59,7 +52,7 @@ export function HeaderSearch() {
           (t) => t.value === "sell" || t.value === "rent",
         );
         if (types.length) setListingTypes(types);
-        if (options.property_types.length) setPropertyTypes(options.property_types);
+        if (options.property_types.length) setPropertyTypes(displayCategories(options.property_types));
         const locs = Array.from(
           new Set(
             options.locations.flatMap((loc) =>
