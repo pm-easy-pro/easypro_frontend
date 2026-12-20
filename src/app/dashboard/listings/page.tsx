@@ -3,34 +3,32 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { PlusOutlined, SearchOutlined } from "@ant-design/icons";
-import {
-  Button,
-  Card,
-  Input,
-  Select,
-  Space,
-  Table,
-  Tag,
-  Typography,
-  message,
-} from "antd";
-import type { ColumnsType } from "antd/es/table";
+import { Eye, FileText, Plus, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { ListingFormModal } from "@/components/dashboard/ListingFormModal";
-import {
-  formatListingPrice,
-  listingCoverUrl,
-} from "@/components/dashboard/listingForm";
-import { ListingStatusControl } from "@/components/listing/ListingStatusControl";
+import { formatListingPrice, listingCoverUrl, LISTING_STATUS_OPTIONS } from "@/components/dashboard/listingForm";
+import { type Column, DataTable } from "@/components/erp/DataTable";
+import { FilterSelect } from "@/components/erp/FilterSelect";
+import { ListingStatusSelect } from "@/components/erp/ListingStatusSelect";
+import { PageHeader } from "@/components/erp/PageHeader";
+import { SearchInput } from "@/components/erp/SearchInput";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/sonner";
 import { getPostPropertyHref } from "@/lib/auth-routes";
 import { fetchManageProperties, updateManageProperty } from "@/lib/api";
+import { categoryShortLabel, PROPERTY_CATEGORIES } from "@/lib/property-categories";
 import { useAuth } from "@/providers/AuthProvider";
 import { portalPath, usePortal } from "@/providers/PortalProvider";
 import type { Property } from "@/types";
 
-const { Title, Paragraph } = Typography;
+const PAGE_SIZE = 25;
+
+const LISTING_TYPE_OPTIONS = [
+  { value: "sell", label: "Зарна" },
+  { value: "rent", label: "Түрээс" },
+];
 
 export default function DashboardListingsPage() {
   const router = useRouter();
@@ -38,254 +36,219 @@ export default function DashboardListingsPage() {
   const portal = usePortal();
   const isStaff = Boolean(user?.is_staff);
   const isCompanyAdmin = Boolean(user?.is_company_admin);
-  const canManage = Boolean(user);
 
   const [listings, setListings] = useState<Property[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string | undefined>();
+  const [status, setStatus] = useState<string>();
+  const [listingType, setListingType] = useState<string>();
+  const [propertyType, setPropertyType] = useState<string>();
   const [createOpen, setCreateOpen] = useState(false);
-  const [statusSavingId, setStatusSavingId] = useState<number | null>(null);
+  const [savingId, setSavingId] = useState<number | null>(null);
 
   const detailHref = (id: number) => portalPath(portal.basePath, `listings/${id}`);
 
-  const load = useCallback(
-    async (p: number, q: string, status?: string) => {
-      setLoading(true);
-      try {
-        const data = await fetchManageProperties({
-          page: p,
-          search: q || undefined,
-          status,
-        });
-        setListings(data.results);
-        setTotal(data.count);
-      } catch {
-        message.error("Зарууд ачаалахад алдаа гарлаа");
-      } finally {
-        setLoading(false);
-      }
-    },
-    [],
-  );
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await fetchManageProperties({
+        page,
+        page_size: PAGE_SIZE,
+        search: query || undefined,
+        status,
+        listing_type: listingType,
+        property_type: propertyType,
+      });
+      setListings(data.results);
+      setTotal(data.count);
+    } catch {
+      toast.error("Зарууд ачаалахад алдаа гарлаа");
+    } finally {
+      setLoading(false);
+    }
+  }, [page, query, status, listingType, propertyType]);
 
-  const handleStatusChange = async (property: Property, status: string) => {
-    if (status === property.status) return;
-    setStatusSavingId(property.id);
+  useEffect(() => {
+    if (user) void load();
+  }, [load, user]);
+
+  const resetPage = <T,>(setter: (v: T) => void) => (v: T) => {
+    setPage(1);
+    setter(v);
+  };
+
+  const handleStatusChange = async (property: Property, next: string) => {
+    if (next === property.status) return;
+    setSavingId(property.id);
     try {
       const updated = await updateManageProperty(property.id, {
-        status,
-        is_active: status !== "archived",
+        status: next,
+        is_active: next !== "archived",
       });
       setListings((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
-      message.success("Төлөв шинэчлэгдлээ");
+      toast.success("Төлөв шинэчлэгдлээ");
     } catch {
-      message.error("Төлөв солиход алдаа гарлаа");
+      toast.error("Төлөв солиход алдаа гарлаа");
     } finally {
-      setStatusSavingId(null);
+      setSavingId(null);
     }
   };
 
-  useEffect(() => {
-    if (canManage) load(page, query, statusFilter);
-  }, [page, query, statusFilter, load, canManage]);
-
-  const subtitle = isStaff
-    ? "Бүх зарыг удирдах — дэлгэрэнгүй хуудаснаас засах, архивлах"
-    : isCompanyAdmin
-      ? "Зөвхөн өөрийн компанийн агент болон зарууд"
-      : "Зөвхөн өөрийн зарууд";
-
-  const columns: ColumnsType<Property> = [
+  const columns: Column<Property>[] = [
     {
-      title: "Зураг",
-      key: "image",
-      width: 88,
-      render: (_, record) => {
-        const src = listingCoverUrl(record);
+      key: "id",
+      header: "#",
+      className: "w-12 tabular-nums text-muted-foreground",
+      cell: (r) => r.id,
+    },
+    {
+      key: "title",
+      header: "Зар",
+      className: "max-w-[360px]",
+      cell: (r) => {
+        const src = listingCoverUrl(r);
         return (
-          <Link
-            href={detailHref(record.id)}
-            className="relative block h-14 w-16 overflow-hidden rounded-lg bg-slate-100"
-          >
-            {src ? (
-              <Image
-                src={src}
-                alt=""
-                fill
-                className="object-cover"
-                unoptimized
-                sizes="64px"
-              />
-            ) : (
-              <span className="flex h-full items-center justify-center text-[10px] text-slate-400">
-                Зураггүй
-              </span>
-            )}
-          </Link>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="relative block h-8 w-11 shrink-0 overflow-hidden rounded bg-muted">
+              {src ? <Image src={src} alt="" fill className="object-cover" unoptimized sizes="44px" /> : null}
+            </span>
+            <div className="min-w-0">
+              <Link href={detailHref(r.id)} className="block truncate font-medium text-primary hover:underline">
+                {r.title}
+              </Link>
+              <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                {r.is_vip && <Badge variant="warning">VIP</Badge>}
+                {r.is_verified && <Badge variant="info">Баталгаажсан</Badge>}
+                {(r.visibility_scopes || []).includes("public") ? null : <Badge variant="muted">Дотоод</Badge>}
+                <span className="truncate">{r.official_address}</span>
+              </div>
+            </div>
+          </div>
         );
       },
     },
     {
-      title: "Гарчиг",
-      dataIndex: "title",
-      key: "title",
-      render: (title: string, record) => (
-        <div>
-          <Link
-            href={detailHref(record.id)}
-            className="font-medium text-[#183E95] hover:underline"
-          >
-            {title}
-          </Link>
-          <div className="mt-1 flex flex-wrap gap-1">
-            {record.is_vip && <Tag color="gold">VIP</Tag>}
-            {record.is_verified && <Tag color="blue">Баталгаажсан</Tag>}
-            {record.is_active === false && <Tag>Идэвхгүй</Tag>}
-            {(record.visibility_scopes || []).includes("public") && (
-              <Tag color="green">Нийтэд</Tag>
-            )}
-            {(record.visibility_scopes || []).includes("company") && (
-              <Tag>Company</Tag>
-            )}
-            {(record.visibility_scopes || []).includes("network") && (
-              <Tag color="purple">Network</Tag>
-            )}
-          </div>
-        </div>
+      key: "category",
+      header: "Ангилал",
+      cell: (r) => (
+        <span className="text-[13px]">
+          {categoryShortLabel(r.property_type, r.property_type_display)}
+          <span className="ml-1 text-muted-foreground">· {r.listing_type === "rent" ? "Түрээс" : "Зарна"}</span>
+        </span>
       ),
     },
     {
-      title: "Төрөл",
-      dataIndex: "listing_type_display",
-      key: "type",
-      width: 110,
+      key: "area",
+      header: "Талбай",
+      align: "right",
+      className: "tabular-nums",
+      cell: (r) => `${Number(r.area_m2).toLocaleString("en-US")} м²`,
     },
     {
-      title: "Байршил",
-      dataIndex: "official_address",
-      key: "address",
-      ellipsis: true,
-    },
-    {
-      title: "Үнэ",
-      dataIndex: "price",
       key: "price",
-      width: 130,
-      render: (price: string) => formatListingPrice(price),
+      header: "Үнэ",
+      align: "right",
+      className: "tabular-nums font-medium",
+      cell: (r) => formatListingPrice(r.price),
     },
     {
-      title: "Төлөв",
-      dataIndex: "status",
-      key: "status",
-      width: 160,
-      render: (status: string, record: Property) => (
-        <div onClick={(e) => e.stopPropagation()}>
-          <ListingStatusControl
-            status={status}
-            listingType={record.listing_type}
-            loading={statusSavingId === record.id}
-            isStaff={isStaff}
-            size="small"
-            showQuickActions={false}
-            onChange={(next) => void handleStatusChange(record, next)}
-          />
-        </div>
-      ),
+      key: "owner",
+      header: "Нийтэлсэн",
+      className: "max-w-40 truncate text-muted-foreground",
+      cell: (r) => r.agent_detail?.display_label || r.posted_by_detail?.username || "—",
     },
     {
-      title: "Үзсэн",
-      dataIndex: "views_count",
       key: "views",
-      width: 80,
+      header: <Eye className="inline size-3.5" />,
+      align: "right",
+      className: "tabular-nums text-muted-foreground",
+      cell: (r) => r.views_count,
+    },
+    {
+      key: "status",
+      header: "Төлөв",
+      cell: (r) => (
+        <ListingStatusSelect
+          status={r.status}
+          isStaff={isStaff}
+          loading={savingId === r.id}
+          onChange={(next) => void handleStatusChange(r, next)}
+        />
+      ),
     },
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <Title level={3} className="!mb-1">
-            Зарууд
-          </Title>
-          <Paragraph type="secondary" className="!mb-0">
-            {subtitle}
-          </Paragraph>
-        </div>
-        <Space wrap>
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            size="large"
-            onClick={() => setCreateOpen(true)}
-          >
-            Шинэ зар
-          </Button>
-          <Button icon={<PlusOutlined />} href={getPostPropertyHref()} size="large">
-            Дэлгэрэнгүй форм
-          </Button>
-        </Space>
-      </div>
+    <div>
+      <PageHeader
+        title="Зарууд"
+        description={
+          isStaff
+            ? "Платформын бүх зар"
+            : isCompanyAdmin
+              ? "Өөрийн компанийн агентуудын зар"
+              : "Өөрийн зарууд"
+        }
+        actions={
+          <>
+            <Button variant="outline" size="sm" asChild>
+              <a href={getPostPropertyHref()}>
+                <FileText /> Дэлгэрэнгүй форм
+              </a>
+            </Button>
+            <Button size="sm" onClick={() => setCreateOpen(true)}>
+              <Plus /> Шинэ зар
+            </Button>
+          </>
+        }
+      />
 
-      <Card className="shadow-sm">
-        <div className="mb-4 flex flex-wrap gap-3">
-          <Input
-            placeholder="Зар хайх..."
-            prefix={<SearchOutlined />}
-            allowClear
-            className="max-w-sm"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onPressEnter={() => {
-              setPage(1);
-              setQuery(search);
-            }}
-          />
-          <Select
-            allowClear
-            placeholder="Төлөв"
-            className="w-40"
-            value={statusFilter}
-            onChange={(v) => {
-              setPage(1);
-              setStatusFilter(v);
-            }}
-            options={[
-              { value: "active", label: "Идэвхтэй" },
-              { value: "pending", label: "Хүлээгдэж буй" },
-              { value: "sold", label: "Зарагдсан" },
-              { value: "rented", label: "Түрээслэгдсэн" },
-              { value: "archived", label: "Архив" },
-            ]}
-          />
-        </div>
-        <Table
-          columns={columns}
-          dataSource={listings}
-          rowKey="id"
-          loading={loading}
-          onRow={(record) => ({
-            onClick: (e) => {
-              const target = e.target as HTMLElement;
-              if (target.closest("a,button,.ant-tag")) return;
-              router.push(detailHref(record.id));
-            },
-            className: "cursor-pointer",
-          })}
-          pagination={{
-            current: page,
-            total,
-            pageSize: 12,
-            showSizeChanger: false,
-            onChange: setPage,
-          }}
-          locale={{ emptyText: "Одоогоор зар байхгүй" }}
-          scroll={{ x: 900 }}
-        />
-      </Card>
+      <DataTable
+        columns={columns}
+        rows={listings}
+        rowKey={(r) => r.id}
+        loading={loading}
+        emptyText="Зар олдсонгүй"
+        onRowClick={(r) => router.push(detailHref(r.id))}
+        page={page}
+        pageSize={PAGE_SIZE}
+        total={total}
+        onPageChange={setPage}
+        toolbar={
+          <>
+            <SearchInput value={query} onSearch={resetPage(setQuery)} placeholder="Гарчиг, хаяг..." />
+            <FilterSelect
+              placeholder="Ангилал"
+              value={propertyType}
+              onChange={resetPage(setPropertyType)}
+              options={PROPERTY_CATEGORIES.map(({ value, label }) => ({ value, label }))}
+            />
+            <FilterSelect
+              placeholder="Төрөл"
+              value={listingType}
+              onChange={resetPage(setListingType)}
+              options={LISTING_TYPE_OPTIONS}
+            />
+            <FilterSelect
+              placeholder="Төлөв"
+              value={status}
+              onChange={resetPage(setStatus)}
+              options={LISTING_STATUS_OPTIONS}
+            />
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="ml-auto"
+              onClick={() => void load()}
+              aria-label="Шинэчлэх"
+            >
+              <RefreshCw className={loading ? "animate-spin" : undefined} />
+            </Button>
+          </>
+        }
+      />
 
       <ListingFormModal
         open={createOpen}
@@ -293,9 +256,7 @@ export default function DashboardListingsPage() {
         isStaff={isStaff}
         isCompanyAdmin={isCompanyAdmin}
         onClose={() => setCreateOpen(false)}
-        onSaved={() => {
-          void load(page, query, statusFilter);
-        }}
+        onSaved={() => void load()}
       />
     </div>
   );

@@ -1,14 +1,13 @@
 "use client";
 
-import { EyeOutlined, TeamOutlined, UserOutlined } from "@ant-design/icons";
-import { Card, Col, Row, Statistic, Table, Tag, Typography } from "antd";
-import type { ColumnsType } from "antd/es/table";
 import { useEffect, useMemo, useState } from "react";
 
+import { type Column, DataTable } from "@/components/erp/DataTable";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { fetchPropertyViewers } from "@/lib/api";
 import type { PropertyViewerRow, PropertyViewersAnalytics } from "@/types";
-
-const { Text } = Typography;
 
 function formatDateTime(value: string | null | undefined) {
   if (!value) return "—";
@@ -24,168 +23,115 @@ function formatDateTime(value: string | null | undefined) {
 }
 
 function DailyBars({ daily }: { daily: { date: string; count: number }[] }) {
-  const max = useMemo(
-    () => Math.max(1, ...daily.map((d) => d.count)),
-    [daily],
-  );
-
+  const max = useMemo(() => Math.max(1, ...daily.map((d) => d.count)), [daily]);
   return (
-    <div className="mt-2">
-      <Text type="secondary" className="mb-2 block text-xs uppercase tracking-wide">
-        Сүүлийн 30 хоног
-      </Text>
-      <div className="flex h-24 items-end gap-0.5">
-        {daily.map((d) => {
-          const height = Math.round((d.count / max) * 100);
-          return (
-            <div
-              key={d.date}
-              title={`${d.date}: ${d.count}`}
-              className="min-w-0 flex-1 rounded-t bg-[#183E95]/80 transition-opacity hover:opacity-100"
-              style={{ height: `${Math.max(d.count > 0 ? 8 : 2, height)}%`, opacity: d.count ? 0.85 : 0.15 }}
-            />
-          );
-        })}
+    <div>
+      <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Сүүлийн 30 хоног</p>
+      <div className="flex h-16 items-end gap-0.5">
+        {daily.map((d) => (
+          <div
+            key={d.date}
+            title={`${d.date}: ${d.count}`}
+            className="min-w-0 flex-1 rounded-t-sm bg-primary"
+            style={{
+              height: `${Math.max(d.count > 0 ? 8 : 3, Math.round((d.count / max) * 100))}%`,
+              opacity: d.count ? 0.8 : 0.12,
+            }}
+          />
+        ))}
       </div>
     </div>
   );
 }
 
-interface ListingViewAnalyticsProps {
-  propertyId: number;
-}
-
-export function ListingViewAnalytics({ propertyId }: ListingViewAnalyticsProps) {
+export function ListingViewAnalytics({ propertyId }: { propertyId: number }) {
   const [data, setData] = useState<PropertyViewersAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     void fetchPropertyViewers(propertyId)
-      .then((res) => {
-        if (!cancelled) setData(res);
-      })
-      .catch(() => {
-        if (!cancelled) setData(null);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+      .then((res) => !cancelled && setData(res))
+      .catch(() => !cancelled && setData(null))
+      .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
     };
   }, [propertyId]);
 
-  const columns: ColumnsType<PropertyViewerRow> = [
-    {
-      title: "Хэн",
-      dataIndex: "display_name",
-      key: "display_name",
-      render: (name: string, row) => (
-        <div className="flex flex-wrap items-center gap-2">
-          <span>{name}</span>
-          {row.is_anonymous ? (
-            <Tag>Зочин</Tag>
-          ) : (
-            <Tag color="blue">Нэвтэрсэн</Tag>
-          )}
-        </div>
-      ),
-    },
-    {
-      title: "Утас",
-      dataIndex: "phone",
-      key: "phone",
-      width: 130,
-      render: (phone: string) => phone || "—",
-    },
-    {
-      title: "Нийт үзэлт",
-      dataIndex: "view_count",
-      key: "view_count",
-      width: 110,
-      sorter: (a, b) => a.view_count - b.view_count,
-      defaultSortOrder: "descend",
-    },
-    {
-      title: "Сүүлийн 7 хоног",
-      dataIndex: "views_last_7_days",
-      key: "views_last_7_days",
-      width: 140,
-      sorter: (a, b) => a.views_last_7_days - b.views_last_7_days,
-    },
-    {
-      title: "Анх үзсэн",
-      dataIndex: "first_viewed_at",
-      key: "first_viewed_at",
-      width: 160,
-      render: formatDateTime,
-    },
-    {
-      title: "Сүүлд үзсэн",
-      dataIndex: "last_viewed_at",
-      key: "last_viewed_at",
-      width: 160,
-      render: formatDateTime,
-    },
-  ];
-
+  const viewers = useMemo(
+    () => [...(data?.viewers || [])].sort((a, b) => b.view_count - a.view_count),
+    [data],
+  );
+  const pageSize = 10;
+  const pageRows = viewers.slice((page - 1) * pageSize, page * pageSize);
   const summary = data?.summary;
 
+  const columns: Column<PropertyViewerRow>[] = [
+    {
+      key: "who",
+      header: "Хэн",
+      cell: (r) => (
+        <span className="inline-flex items-center gap-1.5">
+          {r.display_name}
+          <Badge variant={r.is_anonymous ? "muted" : "info"}>{r.is_anonymous ? "Зочин" : "Нэвтэрсэн"}</Badge>
+        </span>
+      ),
+    },
+    { key: "phone", header: "Утас", cell: (r) => r.phone || "—" },
+    { key: "views", header: "Үзэлт", align: "right", className: "tabular-nums", cell: (r) => r.view_count },
+    { key: "7d", header: "7 хоног", align: "right", className: "tabular-nums", cell: (r) => r.views_last_7_days },
+    { key: "first", header: "Анх", className: "text-muted-foreground", cell: (r) => formatDateTime(r.first_viewed_at) },
+    { key: "last", header: "Сүүлд", className: "text-muted-foreground", cell: (r) => formatDateTime(r.last_viewed_at) },
+  ];
+
+  const kpis = summary
+    ? [
+        ["Нийт үзэлт", summary.total_views],
+        ["Өвөрмөц", summary.unique_viewers],
+        ["Нэвтэрсэн", summary.authenticated_viewers],
+        ["Зочин", summary.anonymous_viewers],
+        ["7 хоног", summary.views_last_7_days],
+        ["30 хоног", summary.views_last_30_days],
+      ]
+    : [];
+
   return (
-    <Card className="shadow-sm" title="Үзэлт" loading={loading && !data}>
-      {summary ? (
-        <>
-          <Row gutter={[16, 16]}>
-            <Col xs={12} sm={8} md={4}>
-              <Statistic
-                title="Нийт үзэлт"
-                value={summary.total_views}
-                prefix={<EyeOutlined />}
-              />
-            </Col>
-            <Col xs={12} sm={8} md={4}>
-              <Statistic
-                title="Өвөрмөц үзэгч"
-                value={summary.unique_viewers}
-                prefix={<TeamOutlined />}
-              />
-            </Col>
-            <Col xs={12} sm={8} md={4}>
-              <Statistic
-                title="Нэвтэрсэн"
-                value={summary.authenticated_viewers}
-                prefix={<UserOutlined />}
-              />
-            </Col>
-            <Col xs={12} sm={8} md={4}>
-              <Statistic title="Зочин" value={summary.anonymous_viewers} />
-            </Col>
-            <Col xs={12} sm={8} md={4}>
-              <Statistic title="7 хоног" value={summary.views_last_7_days} />
-            </Col>
-            <Col xs={12} sm={8} md={4}>
-              <Statistic title="30 хоног" value={summary.views_last_30_days} />
-            </Col>
-          </Row>
-
-          {data?.daily?.length ? <DailyBars daily={data.daily} /> : null}
-
-          <Table
-            className="mt-6"
-            size="small"
-            rowKey="viewer_key"
-            columns={columns}
-            dataSource={data?.viewers || []}
-            pagination={{ pageSize: 10, hideOnSinglePage: true }}
-            locale={{ emptyText: "Үзэлт бүртгэгдээгүй" }}
-            scroll={{ x: 800 }}
-          />
-        </>
-      ) : !loading ? (
-        <Text type="secondary">Үзэлтийн мэдээлэл ачаалахад алдаа гарлаа</Text>
-      ) : null}
+    <Card>
+      <CardHeader>
+        <CardTitle>Үзэлтийн шинжилгээ</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {loading && !data ? (
+          <Skeleton className="h-24" />
+        ) : summary ? (
+          <>
+            <div className="grid grid-cols-3 divide-x rounded-md border md:grid-cols-6">
+              {kpis.map(([label, value]) => (
+                <div key={label} className="px-3 py-2">
+                  <p className="text-[11px] text-muted-foreground">{label}</p>
+                  <p className="text-base font-semibold tabular-nums">{Number(value).toLocaleString("en-US")}</p>
+                </div>
+              ))}
+            </div>
+            {data?.daily?.length ? <DailyBars daily={data.daily} /> : null}
+            <DataTable
+              columns={columns}
+              rows={pageRows}
+              rowKey={(r) => r.viewer_key}
+              emptyText="Үзэлт бүртгэгдээгүй"
+              page={page}
+              pageSize={pageSize}
+              total={viewers.length}
+              onPageChange={setPage}
+            />
+          </>
+        ) : (
+          <p className="text-[13px] text-muted-foreground">Үзэлтийн мэдээлэл ачаалахад алдаа гарлаа</p>
+        )}
+      </CardContent>
     </Card>
   );
 }

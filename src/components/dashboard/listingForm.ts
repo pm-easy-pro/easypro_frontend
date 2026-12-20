@@ -82,6 +82,10 @@ export interface PropertyFormValues {
   contact_phone?: string;
   images?: string[];
   videos?: string[];
+  specs?: Record<string, unknown>;
+  parcel_number?: string;
+  land_right_type?: string;
+  land_use_type?: string;
 }
 
 export function toFormValues(p: Property): PropertyFormValues {
@@ -119,6 +123,10 @@ export function toFormValues(p: Property): PropertyFormValues {
     contact_phone: (p.contact_phone || "").replace(/\D/g, "").slice(0, 20),
     images: p.images || [],
     videos: p.videos || [],
+    specs: { ...(p.specs || {}) },
+    parcel_number: p.parcel_number || "",
+    land_right_type: p.land_right_type || undefined,
+    land_use_type: p.land_use_type || undefined,
   };
 }
 
@@ -141,6 +149,7 @@ export function defaultCreateValues(): Partial<PropertyFormValues> {
     payment_terms: [],
     images: [],
     videos: [],
+    specs: {},
     unofficial_addresses_text: "",
     latitude: null,
     longitude: null,
@@ -186,7 +195,14 @@ export function toPayload(values: PropertyFormValues, editing: Property | null) 
     contact_phone: String(values.contact_phone || "").replace(/\D/g, "").slice(0, 20),
     images: (values.images || []).filter(Boolean),
     videos: (values.videos || []).filter(Boolean),
+    specs: values.property_type === "land" || values.property_type === "apartment" ? {} : values.specs || {},
   };
+
+  if (values.property_type === "land") {
+    payload.parcel_number = values.parcel_number || "";
+    payload.land_right_type = values.land_right_type || "";
+    payload.land_use_type = values.land_use_type || "";
+  }
 
   if (editing) {
     if (values.listing_owner_type) {
