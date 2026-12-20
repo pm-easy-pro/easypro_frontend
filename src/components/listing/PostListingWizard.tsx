@@ -71,6 +71,7 @@ import {
   getProvince,
 } from "@/lib/mongolia-locations";
 import { getSums } from "@/lib/aimag-sums";
+import { DEFAULT_PROPERTY_TYPES } from "@/lib/property-categories";
 import {
   listingPhoneChoices,
   PhoneChoiceSwitch,
@@ -136,13 +137,7 @@ const LAND_USE_ICONS: Record<string, LucideIcon> = {
   other: Layers,
 };
 
-const FALLBACK_PROPERTY_TYPES = [
-  { value: "apartment", label: "Орон сууц" },
-  { value: "house", label: "Амины орон сууц" },
-  { value: "office", label: "Оффис" },
-  { value: "commercial", label: "Үйлчилгээний талбай" },
-  { value: "land", label: "Газар" },
-];
+const FALLBACK_PROPERTY_TYPES = DEFAULT_PROPERTY_TYPES;
 
 /** Гарчиг санал: хотхон, өрөө, талбай, хаяг-аас угсарна */
 function buildSuggestedTitle(parts: {

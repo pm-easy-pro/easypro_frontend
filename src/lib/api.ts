@@ -7,6 +7,7 @@ import {
   setAccessToken,
   setTokens,
 } from "@/lib/auth";
+import { normalizeCategories } from "@/lib/property-categories";
 import type {
   Agent,
   AgentCompanyPayload,
@@ -149,7 +150,14 @@ export async function fetchPropertyViewers(id: string | number) {
 
 export async function fetchFilterOptions() {
   const { data } = await api.get<FilterOptions>("/filter-options/");
-  return data;
+  return {
+    ...data,
+    property_types: normalizeCategories(data.property_types || []),
+    ...(data.real_estate_types
+      ? { real_estate_types: normalizeCategories(data.real_estate_types) }
+      : {}),
+    ...(data.land_types ? { land_types: normalizeCategories(data.land_types) } : {}),
+  };
 }
 
 export async function fetchAgents(params?: {
