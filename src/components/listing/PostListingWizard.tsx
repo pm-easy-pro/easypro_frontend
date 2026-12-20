@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowLeftRight,
   Building2,
   CalendarDays,
+  Factory,
   Check,
   CheckCircle2,
   ChevronLeft,
@@ -73,6 +74,18 @@ import {
 import { getSums } from "@/lib/aimag-sums";
 import { DEFAULT_PROPERTY_TYPES } from "@/lib/property-categories";
 import {
+  FEATURE_COLUMNS,
+  cleanSpecs,
+  formatSpecValue,
+  getCategorySpec,
+  specKindLabel,
+  visibleSections,
+} from "@/lib/category-specs";
+import {
+  CategorySpecFields,
+  requiredSpecPaths,
+} from "@/components/listing/CategorySpecFields";
+import {
   listingPhoneChoices,
   PhoneChoiceSwitch,
 } from "@/components/profile/ContactPhonesEditor";
@@ -120,6 +133,7 @@ const PROPERTY_ICONS: Record<string, LucideIcon> = {
   house: Home,
   office: Landmark,
   commercial: Store,
+  object: Factory,
   land: Trees,
 };
 
@@ -144,6 +158,8 @@ function buildSuggestedTitle(parts: {
   listingType?: string;
   propertyType?: string;
   propertyTypeLabel?: string;
+  kindLabel?: string | null;
+  showRooms?: boolean;
   addressDetail?: string;
   districtLabel?: string;
   khoroo?: string | number;
@@ -169,10 +185,11 @@ function buildSuggestedTitle(parts: {
     "Үл хөдлөх";
 
   const specs: string[] = [];
+  if (parts.kindLabel) specs.push(parts.kindLabel);
   if (parts.propertyType === "land") {
     if (parts.areaM2) specs.push(`${parts.areaM2} м² газар`);
   } else {
-    if (parts.roomCount) {
+    if (parts.showRooms && parts.roomCount) {
       specs.push(
         Number(parts.roomCount) >= 8
           ? "8+ өрөө"
@@ -680,8 +697,12 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
   const objectConstruction = Form.useWatch("object_construction", form);
   const landContractStart = Form.useWatch("land_contract_start", form);
   const landContractEnd = Form.useWatch("land_contract_end", form);
+  const specValues = Form.useWatch("specs", form) as Record<string, unknown> | undefined;
 
   const isLand = listingKind === "land";
+  const categorySpec = isLand ? undefined : getCategorySpec(propertyType);
+  const showRooms = !isLand && (propertyType === "apartment" || !!categorySpec?.askRooms);
+  const kindLabel = specKindLabel(propertyType, specValues);
   const hasObject = isTruthyFlag(hasObjectRaw);
   const postPath = isLand ? "/post-land" : "/post-property";
   const isUB = province === "ulaanbaatar";
@@ -714,6 +735,8 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
         listingType,
         propertyType,
         propertyTypeLabel,
+        kindLabel,
+        showRooms,
         addressDetail: addressDetail ? String(addressDetail) : undefined,
         districtLabel: selectedDistrict?.label,
         khoroo: khoroo ? String(khoroo) : undefined,
@@ -727,6 +750,8 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
       listingType,
       propertyType,
       propertyTypeLabel,
+      kindLabel,
+      showRooms,
       addressDetail,
       selectedDistrict?.label,
       khoroo,
@@ -786,6 +811,31 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
     fetchFilterOptions().then(setOptions);
   }, []);
 
+  // /post-property?type=office гэх мэтээр ангиллыг урьдчилан сонгоно
+  useEffect(() => {
+    if (isLand || typeof window === "undefined") return;
+    const t = new URLSearchParams(window.location.search).get("type");
+    if (t && t !== "land" && DEFAULT_PROPERTY_TYPES.some((p) => p.value === t)) {
+      form.setFieldValue("property_type", t);
+    }
+  }, [isLand, form]);
+
+  // Ангилал солигдоход өмнөх ангиллын үзүүлэлтийг цэвэрлэнэ (төрөл нь өөр байж болно)
+  const prevPropertyType = useRef(propertyType);
+  useEffect(() => {
+    if (prevPropertyType.current === propertyType) return;
+    prevPropertyType.current = propertyType;
+    form.setFieldsValue({
+      specs: {},
+      floor: undefined,
+      total_floor: undefined,
+      year_built: undefined,
+      building_type: undefined,
+      bathroom_count: undefined,
+      condition: "good",
+    });
+  }, [propertyType, form]);
+
   useEffect(() => {
     const agentProfile = user?.agent_profile;
     if (user) {
@@ -814,14 +864,19 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
     [step, wizardSteps.length],
   );
 
-  const stepFields: string[][] = [
+  const stepFields: (string | [string, string])[][] = [
     ["listing_type", "property_type"],
     isUB
       ? ["province", "district_local", "khoroo"]
       : ["province", "sum_district"],
     isLand
       ? ["price", "area_m2", "land_right_type", "land_use_type"]
-      : ["price", "area_m2", "room_count"],
+      : [
+          "price",
+          "area_m2",
+          ...(showRooms ? ["room_count"] : []),
+          ...(categorySpec ? requiredSpecPaths(categorySpec, listingType) : []),
+        ],
     ["title", "description"],
     [],
   ];
@@ -948,12 +1003,12 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
         price: Number(values.price),
         price_negotiable: isLand ? isTruthyFlag(values.price_negotiable) : false,
         area_m2: Number(values.area_m2),
-        room_count: isLand ? 1 : optionalInt(values.room_count) ?? 1,
+        room_count: showRooms ? optionalInt(values.room_count) ?? 1 : 1,
         floor: isLand ? null : optionalInt(values.floor),
         total_floor: isLand ? null : optionalInt(values.total_floor),
         bathroom_count: isLand ? null : optionalInt(values.bathroom_count),
-        window_count: isLand ? null : optionalInt(values.window_count),
-        view_directions: isLand ? [] : values.view_directions || [],
+        window_count: isLand || categorySpec ? null : optionalInt(values.window_count),
+        view_directions: isLand || categorySpec ? [] : values.view_directions || [],
         building_type: isLand ? "" : values.building_type || "",
         year_built: isLand ? null : optionalInt(values.year_built),
         payment_terms: isLand ? [] : values.payment_terms || [],
@@ -973,6 +1028,24 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
         contact_phone: String(values.contact_phone || "").replace(/\D/g, ""),
         has_object: isLand ? isTruthyFlag(values.has_object) : false,
       };
+
+      if (categorySpec) {
+        const specs = cleanSpecs(
+          categorySpec,
+          String(values.listing_type || "sell"),
+          values.specs as Record<string, unknown> | undefined,
+        );
+        payload.specs = specs;
+        const features = Array.isArray(specs.features) ? (specs.features as string[]) : [];
+        for (const column of Object.values(FEATURE_COLUMNS)) payload[column] = false;
+        for (const f of features) {
+          const column = FEATURE_COLUMNS[f];
+          if (column) payload[column] = true;
+        }
+        if (propertyType === "office" && specs.fitout === "furnished") payload.furnished = true;
+      } else {
+        payload.specs = {};
+      }
 
       if (isLand) {
         payload.parcel_number = String(values.parcel_number || "").trim();
@@ -1172,7 +1245,7 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
     });
   }
 
-  if (!isLand && roomCount != null && roomCount !== "") {
+  if (showRooms && roomCount != null && roomCount !== "") {
     reviewRows.push({
       label: "Өрөө",
       value: Number(roomCount) >= 8 ? "8+" : String(roomCount),
@@ -1193,7 +1266,9 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
 
   if (yearBuilt) reviewRows.push({ label: "Баригдсан он", value: String(yearBuilt) });
   if (buildingType) reviewRows.push({ label: "Барилгын хийц", value: String(buildingType) });
-  if (conditionLabel) reviewRows.push({ label: "Нөхцөл", value: conditionLabel });
+  if (conditionLabel && (!categorySpec || propertyType === "house")) {
+    reviewRows.push({ label: "Нөхцөл", value: conditionLabel });
+  }
   if (bathroomCount != null && bathroomCount !== "") {
     reviewRows.push({ label: "Угаалгын өрөө", value: String(bathroomCount) });
   }
@@ -1203,7 +1278,15 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
   if (viewDirectionLabel) {
     reviewRows.push({ label: "Цонхны харагдац", value: viewDirectionLabel });
   }
-  if (amenityLabels.length) {
+  if (categorySpec) {
+    for (const section of visibleSections(categorySpec, listingType)) {
+      for (const field of section.fields) {
+        if (field.column) continue;
+        const value = formatSpecValue(field, specValues?.[field.name]);
+        if (value) reviewRows.push({ label: field.label, value });
+      }
+    }
+  } else if (amenityLabels.length) {
     reviewRows.push({ label: "Онцлог", value: amenityLabels.join(" · ") });
   }
   if (paymentTermLabels.length) {
@@ -1393,6 +1476,7 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                 object_electricity: [],
                 object_water: [],
                 object_heating: [],
+                specs: {},
               }}
               className="overflow-hidden rounded-[28px] border border-white/80 bg-white/95 shadow-[0_18px_50px_rgba(15,23,42,0.08)] backdrop-blur [&_.ant-form-item]:mb-4 [&_.ant-form-item-label]:pb-1.5 [&_.ant-form-item-label_label]:font-medium [&_.ant-form-item-extra]:mt-1 [&_.ant-form-item-explain]:mt-1"
             >
@@ -1650,11 +1734,19 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                       <div className="space-y-5">
                         <StepHeader
                           icon={Layers}
-                          title={isLand ? "Газрын мэдээлэл" : "Үнэ ба дэлгэрэнгүй"}
+                          title={
+                            isLand
+                              ? "Газрын мэдээлэл"
+                              : categorySpec
+                                ? categorySpec.title
+                                : "Үнэ ба дэлгэрэнгүй"
+                          }
                           description={
                             isLand
                               ? "Талбай, эрхийн төрөл, ашиглалтын зориулалтыг оруулна уу"
-                              : listingType === "rent"
+                              : categorySpec
+                                ? categorySpec.description
+                                : listingType === "rent"
                                 ? "Сарын түрээс болон талбайг оруулна уу"
                                 : "Зарах үнэ болон талбайг оруулна уу"
                           }
@@ -1701,12 +1793,18 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
 
                           <div
                             className={`grid gap-x-4 ${
-                              isLand ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2"
+                              isLand || !showRooms ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2"
                             }`}
                           >
                             <Form.Item
                               name="area_m2"
-                              label={isLand ? "Талбайн хэмжээ" : "Талбай"}
+                              label={
+                                isLand
+                                  ? "Талбайн хэмжээ"
+                                  : categorySpec
+                                    ? categorySpec.areaLabel
+                                    : "Талбай"
+                              }
                               rules={[
                                 { required: true, message: "Талбай оруулна уу" },
                                 {
@@ -1740,7 +1838,7 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                                   className="rounded-xl! border-slate-200!"
                                 />
                               </Form.Item>
-                            ) : (
+                            ) : showRooms ? (
                               <Form.Item
                                 name="room_count"
                                 label="Өрөө"
@@ -1756,7 +1854,7 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                                   }))}
                                 />
                               </Form.Item>
-                            )}
+                            ) : null}
                           </div>
                         </FieldSection>
 
@@ -1993,6 +2091,28 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
                                 </Form.Item>
                               </FieldSection>
                             ) : null}
+                          </>
+                        ) : categorySpec ? (
+                          <>
+                            <CategorySpecFields
+                              spec={categorySpec}
+                              listingType={listingType}
+                              price={price}
+                              specs={specValues}
+                            />
+                            {listingType === "sell" && (
+                              <FieldSection title="Төлбөрийн нөхцөл">
+                                <Form.Item name="payment_terms" className="mb-0!">
+                                  <Checkbox.Group
+                                    className="flex w-full flex-col gap-2.5"
+                                    options={(options?.payment_terms || []).map((o) => ({
+                                      value: o.value,
+                                      label: o.label,
+                                    }))}
+                                  />
+                                </Form.Item>
+                              </FieldSection>
+                            )}
                           </>
                         ) : (
                           <>

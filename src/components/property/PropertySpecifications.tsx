@@ -14,6 +14,7 @@ import {
   Sofa,
   Square,
   Sun,
+  TrendingUp,
   Trees,
   Wind,
   Zap,
@@ -30,6 +31,11 @@ import {
   OBJECT_HEATING_OPTIONS,
   OBJECT_WATER_OPTIONS,
 } from "@/lib/land-options";
+import {
+  annualYieldPercent,
+  getCategorySpec,
+  specDisplaySections,
+} from "@/lib/category-specs";
 import type { Property } from "@/types";
 
 interface PropertySpecificationsProps {
@@ -112,8 +118,41 @@ function AliasesBlock({ property }: { property: Property }) {
   );
 }
 
+function CategorySpecsBlock({ property }: { property: Property }) {
+  const sections = specDisplaySections(property.property_type, property.specs);
+  const yieldPct =
+    property.listing_type === "sell"
+      ? annualYieldPercent(property.price, property.specs)
+      : null;
+  if (!sections.length && yieldPct == null) return null;
+  return (
+    <>
+      {yieldPct != null ? (
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          <TrendingUp className="h-4 w-4 shrink-0" aria-hidden />
+          Жилийн цэвэр өгөөж: <span className="font-bold">{yieldPct}%</span>
+        </div>
+      ) : null}
+      {sections.map((section) => (
+        <section key={section.title}>
+          <h3 className="mb-1 text-xs font-bold uppercase tracking-[0.14em] text-slate-400">
+            {section.title}
+          </h3>
+          <dl>
+            {section.rows.map((row) => (
+              <SpecRow key={row.label} icon={LayoutGrid} label={row.label} value={row.value} />
+            ))}
+          </dl>
+        </section>
+      ))}
+    </>
+  );
+}
+
 export function PropertySpecifications({ property }: PropertySpecificationsProps) {
   const floorLabel = formatFloor(property.floor, property.total_floor);
+  const categorySpec = getCategorySpec(property.property_type);
+  const showRooms = property.property_type === "apartment" || !!categorySpec?.askRooms;
   const isApartment = property.property_type === "apartment";
   const isLand = property.property_type === "land";
 
@@ -273,20 +312,23 @@ export function PropertySpecifications({ property }: PropertySpecificationsProps
     {
       icon: Sun,
       label: "Нөхцөл",
-      value: property.condition_display,
+      value:
+        !categorySpec || property.property_type === "house"
+          ? property.condition_display
+          : null,
     },
   ];
 
   const unitItems: SpecItem[] = [
     {
       icon: Square,
-      label: "Талбай",
+      label: categorySpec?.areaLabel || "Талбай",
       value: formatArea(property.area_m2),
     },
     {
       icon: LayoutGrid,
       label: "Өрөөний тоо",
-      value: `${property.room_count} өрөө`,
+      value: showRooms ? `${property.room_count} өрөө` : null,
     },
     {
       icon: Wind,
@@ -332,14 +374,25 @@ export function PropertySpecifications({ property }: PropertySpecificationsProps
     <div className="space-y-6 rounded-2xl border border-slate-200/80 bg-white px-5 py-6 md:px-6">
       <div>
         <h2 className="text-lg font-bold text-slate-900 md:text-xl">Дэлгэрэнгүй мэдээлэл</h2>
-        <p className="mt-1 text-sm text-slate-500">Барилга, орон сууц, тохь тух</p>
+        <p className="mt-1 text-sm text-slate-500">
+          {categorySpec ? "Барилга, талбай, үзүүлэлт" : "Барилга, орон сууц, тохь тух"}
+        </p>
       </div>
       <div className="space-y-8">
         <SpecSection title="Барилга" items={buildingItems} />
-        {(isApartment || property.window_count || (property.view_directions?.length ?? 0) > 0) && (
-          <SpecSection title="Орон сууц" items={unitItems} />
+        {categorySpec ? (
+          <>
+            <SpecSection title="Талбай" items={unitItems} />
+            <CategorySpecsBlock property={property} />
+          </>
+        ) : (
+          <>
+            {(isApartment || property.window_count || (property.view_directions?.length ?? 0) > 0) && (
+              <SpecSection title="Орон сууц" items={unitItems} />
+            )}
+            <SpecSection title="Тохь тух" items={amenityItems} />
+          </>
         )}
-        <SpecSection title="Тохь тух" items={amenityItems} />
       </div>
       <DescriptionBlock property={property} />
       <AliasesBlock property={property} />

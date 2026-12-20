@@ -200,6 +200,8 @@ export interface Property {
   object_water_display?: string;
   object_heating?: string[];
   object_heating_display?: string;
+  /** Ангиллын нэмэлт мэдээлэл (src/lib/category-specs.ts) */
+  specs?: Record<string, unknown>;
   contact_phone?: string;
   /** public | company | network */
   visibility_scopes?: string[];
