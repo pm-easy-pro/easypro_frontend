@@ -759,11 +759,10 @@ function BrandPanel() {
         <span className="text-2xl font-bold tracking-tight text-white">EasyPro</span>
       </Link>
 
-      <div className="relative z-10 max-w-md">
-        <h2 className="text-4xl font-bold leading-[1.15] tracking-tight text-white xl:text-5xl">
-          Нэг утасны дугаар.
-          <br />
-          <span className="text-amber-300">Бүх үйлчилгээ.</span>
+      <div className="relative z-10 max-w-xl">
+        <h2 className="text-4xl font-bold leading-[1.2] tracking-tight text-balance text-white xl:text-[44px]">
+          Монголын шинэ үеийн{" "}
+          <span className="text-amber-300">үл хөдлөх зуучлалын платформ</span>
         </h2>
         <ul className="mt-8 space-y-3.5">
           {[
