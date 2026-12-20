@@ -134,6 +134,10 @@ export interface AuthTokens {
 
 export interface Property {
   id: number;
+  /** Random public id used in URLs (never the numeric id). */
+  public_id?: string;
+  /** URL segment: transliterated title + public_id, e.g. 3-oroo-bair-k7qx2m9a */
+  slug?: string;
   title: string;
   description?: string;
   listing_owner_type?: ListingOwnerType;

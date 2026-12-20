@@ -32,6 +32,7 @@ import {
 import { getLandRightLabel, getLandUseLabel } from "@/lib/land-options";
 import { showsRoomCount } from "@/lib/category-specs";
 import type { Property } from "@/types";
+import { propertyPath } from "@/lib/propertyUrl";
 
 interface PropertyRowCardProps {
   property: Property;
@@ -70,7 +71,7 @@ export function PropertyRowCard({ property }: PropertyRowCardProps) {
         </div>
       )}
 
-      <Link href={`/properties/${property.id}`} className="flex flex-col sm:flex-row sm:items-stretch">
+      <Link href={propertyPath(property)} className="flex flex-col sm:flex-row sm:items-stretch">
         {/* CR80 (ISO 7810 ID-1): 85.6 × 53.98 mm — ~1.586:1 */}
         <div className="relative aspect-[85.6/53.98] w-full shrink-0 overflow-hidden bg-slate-100 sm:w-80 md:w-[22rem] lg:w-[24rem]">
           <PropertyImageSlider

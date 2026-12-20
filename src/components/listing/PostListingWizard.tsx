@@ -92,6 +92,7 @@ import {
 import { useAuth } from "@/providers/AuthProvider";
 import type { FilterOptions, ListingOwnerType } from "@/types";
 import axios from "axios";
+import { propertyPath } from "@/lib/propertyUrl";
 
 function extractApiError(err: unknown): string | null {
   if (!axios.isAxiosError(err)) return null;
@@ -1149,7 +1150,7 @@ export function PostListingWizard({ listingKind }: PostListingWizardProps) {
       const created = await createProperty(payload);
       messageApi.success("Зар амжилттай нэмэгдлээ");
       if (created?.id) {
-        router.push(`/properties/${created.id}`);
+        router.push(propertyPath(created));
       } else {
         router.push(listingsPortalPath);
       }

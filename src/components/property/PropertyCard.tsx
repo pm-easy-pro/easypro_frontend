@@ -17,6 +17,7 @@ import { PropertyTimeAgo } from "@/components/property/PropertyTimeAgo";
 import { getLandRightLabel, getLandUseLabel } from "@/lib/land-options";
 import { showsRoomCount } from "@/lib/category-specs";
 import type { Property } from "@/types";
+import { propertyPath } from "@/lib/propertyUrl";
 
 const SLIDE_INTERVAL_MS = 1000;
 
@@ -97,7 +98,7 @@ export function PropertyCard({ property }: PropertyCardProps) {
         property.is_vip ? "border-[#183E95]/30" : "border-slate-200/80"
       }`}
     >
-      <Link href={`/properties/${property.id}`} className="block">
+      <Link href={propertyPath(property)} className="block">
         <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
           <Image
             key={currentImage}

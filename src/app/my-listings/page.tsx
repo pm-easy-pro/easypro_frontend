@@ -22,6 +22,7 @@ import { apiErrorMessage } from "@/lib/utils";
 import { getPostPropertyHref } from "@/lib/auth-routes";
 import { useAuth } from "@/providers/AuthProvider";
 import type { Property } from "@/types";
+import { propertyPath } from "@/lib/propertyUrl";
 
 function MyListingsContent() {
   const { user, loading: authLoading } = useRequireAuth("/login");
@@ -243,7 +244,7 @@ function MyListingsContent() {
                       ) : property.status === "active" ? (
                         <div className="mt-3 flex flex-wrap items-center gap-3">
                           <Link
-                            href={`/properties/${property.id}`}
+                            href={propertyPath(property)}
                             className="inline-flex items-center gap-1.5 text-sm font-medium text-[#183E95] hover:underline"
                           >
                             <Eye className="h-3.5 w-3.5" />
