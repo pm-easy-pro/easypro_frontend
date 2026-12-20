@@ -3,11 +3,22 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { ArrowRight, Building2, Trees } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
+import { CategoryIcon } from "@/components/icons/CategoryIcon";
 import { EasyProLogoMark } from "@/components/layout/EasyProLogoMark";
 import { AuthLoadingScreen } from "@/hooks/useRequireAuth";
+import { PROPERTY_CATEGORIES } from "@/lib/property-categories";
 import { useAuth } from "@/providers/AuthProvider";
+
+const CATEGORY_HINTS: Record<string, string> = {
+  land: "Эрх, талбай, зориулалт",
+  apartment: "Өрөө, давхар, засвар",
+  house: "Байшин, газар, дэд бүтэц",
+  commercial: "Дэлгүүр, кафе, үйлчилгээ",
+  object: "Агуулах, үйлдвэр, барилга",
+  office: "Ангилал, багтаамж, зардал",
+};
 
 export default function PostChooserPage() {
   const router = useRouter();
@@ -36,44 +47,28 @@ export default function PostChooserPage() {
             Ямар зар нэмэх вэ?
           </h1>
           <p className="mt-2 text-sm text-slate-500">
-            Үл хөдлөх эсвэл газрын зар сонгоод үргэлжлүүлнэ үү
+            Ангиллаа сонгоод үргэлжлүүлнэ үү
           </p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Link
-            href="/post-property"
-            className="group flex flex-col rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm transition hover:border-[#183E95]/40 hover:shadow-md"
-          >
-            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#183E95]/10 text-[#183E95] transition group-hover:bg-[#183E95] group-hover:text-white">
-              <Building2 className="h-6 w-6" />
-            </span>
-            <span className="mt-5 text-lg font-bold text-slate-900">Үл хөдлөх</span>
-            <span className="mt-1.5 text-sm leading-relaxed text-slate-500">
-              Орон сууц, хашаа байшин, офис гэх мэт
-            </span>
-            <span className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-[#183E95]">
-              Үргэлжлүүлэх
-              <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
-            </span>
-          </Link>
-
-          <Link
-            href="/post-land"
-            className="group flex flex-col rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm transition hover:border-[#183E95]/40 hover:shadow-md"
-          >
-            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700 transition group-hover:bg-emerald-600 group-hover:text-white">
-              <Trees className="h-6 w-6" />
-            </span>
-            <span className="mt-5 text-lg font-bold text-slate-900">Газар</span>
-            <span className="mt-1.5 text-sm leading-relaxed text-slate-500">
-              Газрын эрхийн төрөл, талбай, зориулалт
-            </span>
-            <span className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-emerald-700">
-              Үргэлжлүүлэх
-              <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
-            </span>
-          </Link>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+          {PROPERTY_CATEGORIES.map((cat) => (
+            <Link
+              key={cat.value}
+              href={cat.value === "land" ? "/post-land" : `/post-property?type=${cat.value}`}
+              className="group flex flex-col items-center rounded-2xl border border-slate-200/80 bg-white px-4 py-6 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-[#183E95]/40 hover:shadow-md"
+            >
+              <CategoryIcon value={cat.value} className="h-14 w-14" />
+              <span className="mt-3 text-base font-bold text-slate-900">{cat.label}</span>
+              <span className="mt-1 text-xs leading-relaxed text-slate-500">
+                {CATEGORY_HINTS[cat.value]}
+              </span>
+              <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-[#183E95] opacity-0 transition group-hover:opacity-100">
+                Сонгох
+                <ArrowRight className="h-4 w-4" />
+              </span>
+            </Link>
+          ))}
         </div>
 
         <p className="mt-8 text-center">
