@@ -18,6 +18,8 @@ const MAX_ZOOM = 12;
 const FOCUS_MAX_ZOOM = 16;
 const DEFAULT_ZOOM = 11;
 const SINGLE_PIN_ZOOM = 14;
+/** Listing detail page: start close enough to see the building and street */
+const DETAIL_ZOOM = 16;
 
 type Pos = { lat: number; lng: number };
 
@@ -26,20 +28,28 @@ function getPosition(property: Property): Pos | null {
   return { lat: Number(property.latitude), lng: Number(property.longitude) };
 }
 
-function FitBounds({ positions, maxZoom }: { positions: Pos[]; maxZoom: number }) {
+function FitBounds({
+  positions,
+  maxZoom,
+  singleZoom = SINGLE_PIN_ZOOM,
+}: {
+  positions: Pos[];
+  maxZoom: number;
+  singleZoom?: number;
+}) {
   const map = useMap();
   const key = positions.map((p) => `${p.lat},${p.lng}`).join("|");
 
   useEffect(() => {
     if (positions.length === 0) return;
     if (positions.length === 1) {
-      map.setView(positions[0], Math.min(SINGLE_PIN_ZOOM, maxZoom));
+      map.setView(positions[0], Math.min(singleZoom, maxZoom));
       return;
     }
     const bounds = L.latLngBounds(positions.map((p) => [p.lat, p.lng] as [number, number]));
     map.fitBounds(bounds, { padding: [60, 60], maxZoom });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- key encodes positions
-  }, [map, key, maxZoom]);
+  }, [map, key, maxZoom, singleZoom]);
 
   return null;
 }
@@ -92,8 +102,16 @@ export default function LeafletPreview({
     [withCoords],
   );
 
-  const fitPositions = focusPositions || allPositions;
-  const maxZoom = focusPositions ? FOCUS_MAX_ZOOM : MAX_ZOOM;
+  // Detail page (primaryPropertyId): centre on that listing, zoomed in.
+  const primaryPosition = useMemo(() => {
+    if (primaryPropertyId == null) return null;
+    const primary = withCoords.find((p) => p.id === primaryPropertyId);
+    return primary ? getPosition(primary) : null;
+  }, [primaryPropertyId, withCoords]);
+
+  const fitPositions = focusPositions || (primaryPosition ? [primaryPosition] : allPositions);
+  const maxZoom = focusPositions || primaryPosition ? FOCUS_MAX_ZOOM : MAX_ZOOM;
+  const singleZoom = primaryPosition ? DETAIL_ZOOM : SINGLE_PIN_ZOOM;
 
   return (
     <div
@@ -118,7 +136,7 @@ export default function LeafletPreview({
           </LayersControl.BaseLayer>
         </LayersControl>
 
-        <FitBounds positions={fitPositions} maxZoom={maxZoom} />
+        <FitBounds positions={fitPositions} maxZoom={maxZoom} singleZoom={singleZoom} />
 
         {withCoords.map((property) => {
           const position = getPosition(property);
