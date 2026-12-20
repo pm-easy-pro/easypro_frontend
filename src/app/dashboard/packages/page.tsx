@@ -1,387 +1,362 @@
 "use client";
 
-import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
-import {
-  Button,
-  Card,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Select,
-  Space,
-  Switch,
-  Table,
-  Tag,
-  Typography,
-  message,
-} from "antd";
-import type { ColumnsType } from "antd/es/table";
+import { Loader2, Pencil, Plus, Power } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
-import {
-  createPackage,
-  deletePackage,
-  fetchManagePackages,
-  updatePackage,
-} from "@/lib/api";
+import { ConfirmButton } from "@/components/erp/ConfirmButton";
+import { DataTable, type Column } from "@/components/erp/DataTable";
+import { Field } from "@/components/erp/Field";
+import { PageHeader } from "@/components/erp/PageHeader";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { toast } from "@/components/ui/sonner";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { createPackage, deletePackage, fetchManagePackages, updatePackage } from "@/lib/api";
+import { apiErrorMessage } from "@/lib/utils";
 import { useAuth } from "@/providers/AuthProvider";
 import type { SubscriptionPackage, SubscriptionPackagePayload } from "@/types";
 
-const { Title, Paragraph, Text } = Typography;
-const { TextArea } = Input;
-
 interface PackageFormValues {
   name: string;
-  slug?: string;
-  description?: string;
+  slug: string;
+  description: string;
   target_type: "individual" | "organization";
-  price: number;
+  price: string;
   billing_period: "monthly" | "yearly";
-  max_listings: number;
-  max_vip_listings: number;
+  max_listings: string;
+  max_vip_listings: string;
   featuresText: string;
   is_popular: boolean;
-  sort_order: number;
+  sort_order: string;
   is_active: boolean;
 }
 
-function formatPrice(value: string | number) {
-  return `${Number(value).toLocaleString("mn-MN")}₮`;
-}
+const EMPTY: PackageFormValues = {
+  name: "",
+  slug: "",
+  description: "",
+  target_type: "individual",
+  price: "",
+  billing_period: "monthly",
+  max_listings: "5",
+  max_vip_listings: "0",
+  featuresText: "",
+  is_popular: false,
+  sort_order: "0",
+  is_active: true,
+};
+
+const formatPrice = (value: string | number) => `${Number(value).toLocaleString("mn-MN")}₮`;
 
 function toFormValues(pkg: SubscriptionPackage): PackageFormValues {
   return {
     name: pkg.name,
-    slug: pkg.slug,
-    description: pkg.description,
+    slug: pkg.slug || "",
+    description: pkg.description || "",
     target_type: pkg.target_type,
-    price: Number(pkg.price),
+    price: String(Number(pkg.price)),
     billing_period: pkg.billing_period,
-    max_listings: pkg.max_listings,
-    max_vip_listings: pkg.max_vip_listings,
+    max_listings: String(pkg.max_listings),
+    max_vip_listings: String(pkg.max_vip_listings),
     featuresText: pkg.features.join("\n"),
     is_popular: pkg.is_popular,
-    sort_order: pkg.sort_order,
+    sort_order: String(pkg.sort_order),
     is_active: pkg.is_active ?? true,
   };
 }
 
-function toPayload(values: PackageFormValues): SubscriptionPackagePayload {
+function toPayload(v: PackageFormValues): SubscriptionPackagePayload {
   return {
-    name: values.name,
-    slug: values.slug || undefined,
-    description: values.description || "",
-    target_type: values.target_type,
-    price: values.price,
-    billing_period: values.billing_period,
-    max_listings: values.max_listings,
-    max_vip_listings: values.max_vip_listings,
-    features: values.featuresText
+    name: v.name.trim(),
+    slug: v.slug.trim() || undefined,
+    description: v.description.trim(),
+    target_type: v.target_type,
+    price: Number(v.price),
+    billing_period: v.billing_period,
+    max_listings: Number(v.max_listings),
+    max_vip_listings: Number(v.max_vip_listings || 0),
+    features: v.featuresText
       .split("\n")
       .map((f) => f.trim())
       .filter(Boolean),
-    is_popular: values.is_popular,
-    sort_order: values.sort_order,
-    is_active: values.is_active,
+    is_popular: v.is_popular,
+    sort_order: Number(v.sort_order || 0),
+    is_active: v.is_active,
   };
 }
 
+const isNonNegInt = (s: string) => /^\d+$/.test(s.trim());
+
 export default function DashboardPackagesPage() {
   const { user } = useAuth();
+  const isStaff = Boolean(user?.is_staff);
   const [packages, setPackages] = useState<SubscriptionPackage[]>([]);
   const [loading, setLoading] = useState(true);
-  const [modalOpen, setModalOpen] = useState(false);
+  const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<SubscriptionPackage | null>(null);
+  const [values, setValues] = useState<PackageFormValues>(EMPTY);
+  const [errors, setErrors] = useState<Partial<Record<keyof PackageFormValues, string>>>({});
   const [submitting, setSubmitting] = useState(false);
-  const [form] = Form.useForm<PackageFormValues>();
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await fetchManagePackages();
-      setPackages(data);
+      setPackages(await fetchManagePackages());
     } catch {
-      message.error("Багцууд ачаалахад алдаа гарлаа");
+      toast.error("Багцууд ачаалахад алдаа гарлаа");
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    if (user?.is_staff) {
-      load();
-    } else {
-      setLoading(false);
-    }
-  }, [user, load]);
+    if (isStaff) void load();
+    else setLoading(false);
+  }, [isStaff, load]);
 
-  const openCreate = () => {
-    setEditing(null);
-    form.resetFields();
-    form.setFieldsValue({
-      target_type: "individual",
-      billing_period: "monthly",
-      max_listings: 5,
-      max_vip_listings: 0,
-      is_popular: false,
-      sort_order: 0,
-      is_active: true,
-      featuresText: "",
-    });
-    setModalOpen(true);
+  const set = <K extends keyof PackageFormValues>(key: K, value: PackageFormValues[K]) => {
+    setValues((v) => ({ ...v, [key]: value }));
+    setErrors((e) => ({ ...e, [key]: undefined }));
   };
 
-  const openEdit = (pkg: SubscriptionPackage) => {
+  const openForm = (pkg: SubscriptionPackage | null) => {
     setEditing(pkg);
-    form.setFieldsValue(toFormValues(pkg));
-    setModalOpen(true);
+    setValues(pkg ? toFormValues(pkg) : EMPTY);
+    setErrors({});
+    setOpen(true);
   };
 
   const handleSubmit = async () => {
-    const values = await form.validateFields();
+    const e: typeof errors = {};
+    if (!values.name.trim()) e.name = "Нэр оруулна уу";
+    if (!values.price.trim() || Number.isNaN(Number(values.price)) || Number(values.price) < 0)
+      e.price = "Үнэ оруулна уу";
+    if (!isNonNegInt(values.max_listings)) e.max_listings = "0 эсвэл түүнээс их бүхэл тоо";
+    if (values.max_vip_listings && !isNonNegInt(values.max_vip_listings)) e.max_vip_listings = "Бүхэл тоо";
+    if (values.sort_order && !isNonNegInt(values.sort_order)) e.sort_order = "Бүхэл тоо";
+    setErrors(e);
+    if (Object.keys(e).length) return;
+
     setSubmitting(true);
     try {
       const payload = toPayload(values);
       if (editing) {
         await updatePackage(editing.id, payload);
-        message.success("Багц шинэчлэгдлээ");
+        toast.success("Багц шинэчлэгдлээ");
       } else {
         await createPackage(payload);
-        message.success("Шинэ багц үүслээ");
+        toast.success("Шинэ багц үүслээ");
       }
-      setModalOpen(false);
+      setOpen(false);
       await load();
-    } catch {
-      message.error("Хадгалахад алдаа гарлаа");
+    } catch (err) {
+      toast.error(apiErrorMessage(err, "Хадгалахад алдаа гарлаа"));
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleDelete = (pkg: SubscriptionPackage) => {
-    Modal.confirm({
-      title: "Багц идэвхгүй болгох",
-      content: `«${pkg.name}» багцыг идэвхгүй болгох уу?`,
-      okText: "Тийм",
-      okType: "danger",
-      cancelText: "Үгүй",
-      onOk: async () => {
-        try {
-          await deletePackage(pkg.id);
-          message.success("Багц идэвхгүй боллоо");
-          await load();
-        } catch {
-          message.error("Устгахад алдаа гарлаа");
-        }
-      },
-    });
+  const handleDeactivate = async (pkg: SubscriptionPackage) => {
+    try {
+      await deletePackage(pkg.id);
+      toast.success("Багц идэвхгүй боллоо");
+      await load();
+    } catch {
+      toast.error("Идэвхгүй болгоход алдаа гарлаа");
+    }
   };
 
-  const columns: ColumnsType<SubscriptionPackage> = [
+  const columns: Column<SubscriptionPackage>[] = [
     {
-      title: "Нэр",
-      dataIndex: "name",
       key: "name",
-      render: (name: string, record) => (
-        <div>
-          <Text strong>{name}</Text>
-          {record.is_popular && (
-            <Tag color="gold" className="ml-2">
-              Түгээмэл
-            </Tag>
-          )}
+      header: "Нэр",
+      cell: (r) => (
+        <div className="flex items-center gap-1.5">
+          <span className="font-medium">{r.name}</span>
+          {r.is_popular ? <Badge variant="warning">Түгээмэл</Badge> : null}
         </div>
       ),
     },
+    { key: "target", header: "Зорилтот", cell: (r) => r.target_type_display },
     {
-      title: "Зорилтот",
-      dataIndex: "target_type_display",
-      key: "target_type",
-      width: 130,
-    },
-    {
-      title: "Үнэ",
-      dataIndex: "price",
       key: "price",
-      width: 120,
-      render: (price: string, record) => (
-        <span>
-          {formatPrice(price)}
-          <div className="text-xs text-gray-400">{record.billing_period_display}</div>
-        </span>
+      header: "Үнэ",
+      align: "right",
+      cell: (r) => (
+        <div className="leading-tight">
+          <p className="tabular-nums">{formatPrice(r.price)}</p>
+          <p className="text-[11px] text-muted-foreground">{r.billing_period_display}</p>
+        </div>
       ),
     },
+    { key: "max", header: "Зар", align: "right", cell: (r) => <span className="tabular-nums">{r.max_listings}</span> },
+    { key: "vip", header: "VIP", align: "right", cell: (r) => <span className="tabular-nums">{r.max_vip_listings}</span> },
+    { key: "sort", header: "Эрэмбэ", align: "right", cell: (r) => <span className="tabular-nums">{r.sort_order}</span> },
     {
-      title: "Зар",
-      dataIndex: "max_listings",
-      key: "max_listings",
-      width: 70,
+      key: "status",
+      header: "Төлөв",
+      cell: (r) => (r.is_active ? <Badge variant="success">Идэвхтэй</Badge> : <Badge variant="muted">Идэвхгүй</Badge>),
     },
     {
-      title: "VIP",
-      dataIndex: "max_vip_listings",
-      key: "max_vip",
-      width: 70,
-    },
-    {
-      title: "Эрэмбэ",
-      dataIndex: "sort_order",
-      key: "sort_order",
-      width: 80,
-    },
-    {
-      title: "Төлөв",
-      dataIndex: "is_active",
-      key: "is_active",
-      width: 100,
-      render: (active: boolean) =>
-        active ? <Tag color="green">Идэвхтэй</Tag> : <Tag color="default">Идэвхгүй</Tag>,
-    },
-    {
-      title: "Үйлдэл",
       key: "actions",
-      width: 120,
-      render: (_, record) => (
-        <Space>
-          <Button type="text" icon={<EditOutlined />} onClick={() => openEdit(record)} />
-          <Button
-            type="text"
-            danger
-            icon={<DeleteOutlined />}
-            onClick={() => handleDelete(record)}
-          />
-        </Space>
+      header: "",
+      align: "right",
+      cell: (r) => (
+        <div className="flex justify-end gap-0.5">
+          <Button size="icon-sm" variant="ghost" aria-label="Засах" onClick={() => openForm(r)}>
+            <Pencil />
+          </Button>
+          <ConfirmButton
+            title="Багц идэвхгүй болгох"
+            description={`«${r.name}» багцыг идэвхгүй болгох уу?`}
+            destructive
+            onConfirm={() => handleDeactivate(r)}
+          >
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label="Идэвхгүй болгох"
+              className="text-destructive hover:text-destructive"
+              disabled={r.is_active === false}
+            >
+              <Power />
+            </Button>
+          </ConfirmButton>
+        </div>
       ),
     },
   ];
 
-  if (!user?.is_staff) {
+  if (!isStaff) {
     return (
-      <Card className="shadow-sm">
-        <Title level={4}>Зөвшөөрөлгүй</Title>
-        <Paragraph type="secondary" className="!mb-0">
-          Багц удирдах эрх зөвхөн админ хэрэглэгчид л байна.
-        </Paragraph>
-      </Card>
+      <div className="rounded-lg border bg-card p-4">
+        <p className="font-semibold">Зөвшөөрөлгүй</p>
+        <p className="mt-1 text-sm text-muted-foreground">Багц удирдах эрх зөвхөн админ хэрэглэгчид байна.</p>
+      </div>
     );
   }
 
+  const numberField = (key: "price" | "sort_order" | "max_listings" | "max_vip_listings", label: string, required?: boolean) => (
+    <Field label={label} required={required} error={errors[key]}>
+      <Input
+        type="number"
+        min={0}
+        step={key === "price" ? 1000 : 1}
+        value={values[key]}
+        onChange={(e) => set(key, e.target.value)}
+        aria-invalid={Boolean(errors[key])}
+      />
+    </Field>
+  );
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <Title level={3} className="!mb-1">
-            Багцууд
-          </Title>
-          <Paragraph type="secondary" className="!mb-0">
-            Subscription багцуудыг үүсгэх, засах, идэвхгүй болгох
-          </Paragraph>
-        </div>
-        <Button type="primary" icon={<PlusOutlined />} size="large" onClick={openCreate}>
-          Шинэ багц
-        </Button>
-      </div>
+    <div>
+      <PageHeader
+        title="Багцууд"
+        description="Захиалгын багцуудыг үүсгэх, засах, идэвхгүй болгох"
+        actions={
+          <Button size="sm" onClick={() => openForm(null)}>
+            <Plus /> Шинэ багц
+          </Button>
+        }
+      />
 
-      <Card className="shadow-sm">
-        <Table
-          columns={columns}
-          dataSource={packages}
-          rowKey="id"
-          loading={loading}
-          pagination={false}
-          locale={{ emptyText: "Багц байхгүй" }}
-        />
-      </Card>
+      <DataTable columns={columns} rows={packages} rowKey={(r) => r.id} loading={loading} emptyText="Багц байхгүй" />
 
-      <Modal
-        title={editing ? "Багц засах" : "Шинэ багц"}
-        open={modalOpen}
-        onCancel={() => setModalOpen(false)}
-        onOk={handleSubmit}
-        confirmLoading={submitting}
-        okText="Хадгалах"
-        cancelText="Болих"
-        width={640}
-        destroyOnClose
-      >
-        <Form form={form} layout="vertical" className="mt-4">
-          <Form.Item
-            name="name"
-            label="Нэр"
-            rules={[{ required: true, message: "Нэр оруулна уу" }]}
-          >
-            <Input placeholder="Про" />
-          </Form.Item>
-          <Form.Item name="slug" label="Slug" extra="Хоосон бол нэрээс автоматаар үүснэ">
-            <Input placeholder="agent-pro" />
-          </Form.Item>
-          <Form.Item name="description" label="Тайлбар">
-            <TextArea rows={2} placeholder="Багцын тайлбар" />
-          </Form.Item>
-          <div className="grid grid-cols-2 gap-4">
-            <Form.Item
-              name="target_type"
-              label="Зорилтот хэрэглэгч"
-              rules={[{ required: true }]}
-            >
-              <Select
-                options={[
-                  { value: "individual", label: "Хувь хүн агент" },
-                  { value: "organization", label: "Байгууллага" },
-                ]}
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-lg">
+          <SheetHeader>
+            <SheetTitle>{editing ? `Багц засах · ${editing.name}` : "Шинэ багц"}</SheetTitle>
+            <SheetDescription>Шаардлагатай талбарыг * тэмдэглэсэн.</SheetDescription>
+          </SheetHeader>
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Нэр" required error={errors.name}>
+                <Input
+                  value={values.name}
+                  placeholder="Про"
+                  onChange={(e) => set("name", e.target.value)}
+                  aria-invalid={Boolean(errors.name)}
+                />
+              </Field>
+              <Field label="Slug" hint="Латин үсгээр. Нэр кирилл бол заавал бөглөнө.">
+                <Input value={values.slug} placeholder="agent-pro" onChange={(e) => set("slug", e.target.value)} />
+              </Field>
+            </div>
+            <Field label="Тайлбар">
+              <Textarea rows={2} value={values.description} onChange={(e) => set("description", e.target.value)} />
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Зорилтот хэрэглэгч" required>
+                <Select value={values.target_type} onValueChange={(v) => set("target_type", v as PackageFormValues["target_type"])}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="individual">Хувь хүн агент</SelectItem>
+                    <SelectItem value="organization">Байгууллага</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field label="Төлбөрийн хугацаа" required>
+                <Select
+                  value={values.billing_period}
+                  onValueChange={(v) => set("billing_period", v as PackageFormValues["billing_period"])}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="monthly">Сар бүр</SelectItem>
+                    <SelectItem value="yearly">Жил бүр</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
+              {numberField("price", "Үнэ (₮)", true)}
+              {numberField("sort_order", "Эрэмбэ")}
+              {numberField("max_listings", "Зарын хязгаар", true)}
+              {numberField("max_vip_listings", "VIP зарын хязгаар")}
+            </div>
+            <Field label="Онцлогууд" hint="Мөр бүрт нэг онцлог">
+              <Textarea
+                rows={4}
+                value={values.featuresText}
+                placeholder={"20 хүртэл зар\n3 VIP зар\n24/7 дэмжлэг"}
+                onChange={(e) => set("featuresText", e.target.value)}
               />
-            </Form.Item>
-            <Form.Item
-              name="billing_period"
-              label="Төлбөрийн хугацаа"
-              rules={[{ required: true }]}
-            >
-              <Select
-                options={[
-                  { value: "monthly", label: "Сар бүр" },
-                  { value: "yearly", label: "Жил бүр" },
-                ]}
-              />
-            </Form.Item>
+            </Field>
+            <div className="divide-y rounded-lg border">
+              {(
+                [
+                  ["is_popular", "Түгээмэл", "Багц сонгох хэсэгт онцолж харуулна"],
+                  ["is_active", "Идэвхтэй", "Идэвхгүй багцыг шинээр сонгох боломжгүй"],
+                ] as const
+              ).map(([key, label, hint]) => (
+                <label key={key} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <span>
+                    <span className="block text-[13px] font-medium">{label}</span>
+                    <span className="block text-[11px] text-muted-foreground">{hint}</span>
+                  </span>
+                  <Switch checked={values[key]} onCheckedChange={(c) => set(key, c)} />
+                </label>
+              ))}
+            </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
-            <Form.Item
-              name="price"
-              label="Үнэ (₮)"
-              rules={[{ required: true, message: "Үнэ оруулна уу" }]}
-            >
-              <InputNumber className="w-full" min={0} step={1000} />
-            </Form.Item>
-            <Form.Item name="sort_order" label="Эрэмбэ">
-              <InputNumber className="w-full" min={0} />
-            </Form.Item>
+          <div className="flex items-center justify-end gap-2 border-t bg-muted/30 px-4 py-2.5">
+            <Button variant="outline" onClick={() => setOpen(false)}>
+              Болих
+            </Button>
+            <Button onClick={() => void handleSubmit()} disabled={submitting}>
+              {submitting ? <Loader2 className="animate-spin" /> : null}
+              Хадгалах
+            </Button>
           </div>
-          <div className="grid grid-cols-2 gap-4">
-            <Form.Item name="max_listings" label="Зарын хязгаар" rules={[{ required: true }]}>
-              <InputNumber className="w-full" min={0} />
-            </Form.Item>
-            <Form.Item name="max_vip_listings" label="VIP зарын хязгаар">
-              <InputNumber className="w-full" min={0} />
-            </Form.Item>
-          </div>
-          <Form.Item
-            name="featuresText"
-            label="Онцлогууд"
-            extra="Мөр бүрт нэг онцлог"
-          >
-            <TextArea rows={4} placeholder={"20 хүртэл зар\n3 VIP зар\n24/7 дэмжлэг"} />
-          </Form.Item>
-          <div className="flex gap-8">
-            <Form.Item name="is_popular" label="Түгээмэл" valuePropName="checked">
-              <Switch />
-            </Form.Item>
-            <Form.Item name="is_active" label="Идэвхтэй" valuePropName="checked">
-              <Switch />
-            </Form.Item>
-          </div>
-        </Form>
-      </Modal>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

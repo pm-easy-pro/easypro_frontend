@@ -1,33 +1,23 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
-import {
-  DeleteOutlined,
-  EditOutlined,
-  PlusOutlined,
-  SearchOutlined,
-  UploadOutlined,
-} from "@ant-design/icons";
-import {
-  Button,
-  Card,
-  Form,
-  Input,
-  Modal,
-  Select,
-  Space,
-  Switch,
-  Table,
-  Tag,
-  Typography,
-  Upload,
-  message,
-} from "antd";
-import type { ColumnsType } from "antd/es/table";
-import type { UploadFile } from "antd/es/upload/interface";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Building2, ImagePlus, Loader2, Pencil, Plus, Power, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import { ConfirmButton } from "@/components/erp/ConfirmButton";
+import { DataTable, type Column } from "@/components/erp/DataTable";
+import { Field } from "@/components/erp/Field";
+import { FilterSelect } from "@/components/erp/FilterSelect";
+import { PageHeader } from "@/components/erp/PageHeader";
+import { SearchInput } from "@/components/erp/SearchInput";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { toast } from "@/components/ui/sonner";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import {
   createManageCompany,
   deleteManageCompany,
@@ -35,31 +25,44 @@ import {
   fetchManageCompanies,
   updateManageCompany,
 } from "@/lib/api";
+import { apiErrorMessage } from "@/lib/utils";
 import { useAuth } from "@/providers/AuthProvider";
 import type { Agent, AgentCompanyPayload } from "@/types";
 
-const { Title, Paragraph, Text } = Typography;
-const { TextArea } = Input;
-
 interface CompanyFormValues {
   company_name: string;
-  slug?: string;
-  phone?: string;
-  email?: string;
-  address?: string;
-  bio?: string;
+  slug: string;
+  phone: string;
+  email: string;
+  address: string;
+  bio: string;
   is_verified: boolean;
   is_active: boolean;
-  admin_username?: string;
-  admin_password?: string;
-  admin_email?: string;
-  admin_phone?: string;
+  admin_username: string;
+  admin_password: string;
+  admin_email: string;
+  admin_phone: string;
 }
+
+const EMPTY: CompanyFormValues = {
+  company_name: "",
+  slug: "",
+  phone: "",
+  email: "",
+  address: "",
+  bio: "",
+  is_verified: false,
+  is_active: true,
+  admin_username: "",
+  admin_password: "",
+  admin_email: "",
+  admin_phone: "",
+};
 
 function toFormValues(company: Agent): CompanyFormValues {
   return {
     company_name: company.company_name || company.display_label,
-    slug: company.slug,
+    slug: company.slug || "",
     phone: company.phone || "",
     email: company.email || "",
     address: company.address || "",
@@ -73,500 +76,430 @@ function toFormValues(company: Agent): CompanyFormValues {
   };
 }
 
+const nameOf = (c: Agent) => c.company_name || c.display_label || "?";
+
 export default function DashboardCompaniesPage() {
   const { user } = useAuth();
   const isStaff = Boolean(user?.is_staff);
 
   const [companies, setCompanies] = useState<Agent[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
+  const [statusFilter, setStatusFilter] = useState<string | undefined>();
 
-  const [modalOpen, setModalOpen] = useState(false);
+  const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Agent | null>(null);
+  const [values, setValues] = useState<CompanyFormValues>(EMPTY);
+  const [errors, setErrors] = useState<Partial<Record<keyof CompanyFormValues, string>>>({});
   const [submitting, setSubmitting] = useState(false);
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [clearAvatar, setClearAvatar] = useState(false);
-  const [form] = Form.useForm<CompanyFormValues>();
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       if (isStaff) {
-        const data = await fetchManageCompanies({
-          search: query || undefined,
-          status: statusFilter === "all" ? undefined : statusFilter,
-        });
-        setCompanies(data);
+        setCompanies(await fetchManageCompanies({ search: query || undefined, status: statusFilter as "active" | "inactive" | undefined }));
       } else {
-        const data = await fetchAgents({
-          agent_type: "organization",
-          search: query || undefined,
-          page: 1,
-        });
+        const data = await fetchAgents({ agent_type: "organization", search: query || undefined, page: 1 });
         setCompanies(data.results);
       }
     } catch {
-      message.error("Компаниуд ачаалахад алдаа гарлаа");
+      toast.error("Компаниуд ачаалахад алдаа гарлаа");
     } finally {
       setLoading(false);
     }
   }, [isStaff, query, statusFilter]);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
-  const resetLogoState = () => {
-    setLogoFile(null);
-    setLogoPreview(null);
-    setClearAvatar(false);
+  const set = <K extends keyof CompanyFormValues>(key: K, value: CompanyFormValues[K]) => {
+    setValues((v) => ({ ...v, [key]: value }));
+    setErrors((e) => ({ ...e, [key]: undefined }));
   };
 
-  const openCreate = () => {
-    setEditing(null);
-    form.resetFields();
-    form.setFieldsValue({
-      is_verified: false,
-      is_active: true,
-      phone: "",
-      email: "",
-      address: "",
-      bio: "",
-      slug: "",
-      admin_username: "",
-      admin_password: "",
-      admin_email: "",
-      admin_phone: "",
-    });
-    resetLogoState();
-    setModalOpen(true);
-  };
-
-  const openEdit = (company: Agent) => {
+  const openForm = (company: Agent | null) => {
     setEditing(company);
-    form.setFieldsValue(toFormValues(company));
-    resetLogoState();
-    setLogoPreview(company.avatar_url || null);
-    setModalOpen(true);
+    setValues(company ? toFormValues(company) : EMPTY);
+    setErrors({});
+    setLogoFile(null);
+    setClearAvatar(false);
+    setLogoPreview(company?.avatar_url || null);
+    setOpen(true);
+  };
+
+  const validate = () => {
+    const e: typeof errors = {};
+    const hasAdmin = Boolean(editing?.admin);
+    if (!values.company_name.trim()) e.company_name = "Нэр оруулна уу";
+    if (values.email && !/^\S+@\S+\.\S+$/.test(values.email.trim())) e.email = "Имэйл буруу байна";
+    if (!hasAdmin && !values.admin_username.trim()) e.admin_username = "Admin нэр оруулна уу";
+    if (!hasAdmin && !values.admin_password) e.admin_password = "Нууц үг оруулна уу";
+    else if (values.admin_password && values.admin_password.length < 6)
+      e.admin_password = "Хамгийн багадаа 6 тэмдэгт";
+    setErrors(e);
+    return Object.keys(e).length === 0;
   };
 
   const handleSubmit = async () => {
-    const values = await form.validateFields();
+    if (!validate()) return;
     setSubmitting(true);
     try {
       const payload: AgentCompanyPayload = {
         company_name: values.company_name.trim(),
-        slug: values.slug?.trim() || "",
-        phone: values.phone?.trim() || "",
-        email: values.email?.trim() || "",
-        address: values.address?.trim() || "",
-        bio: values.bio?.trim() || "",
+        slug: values.slug.trim(),
+        phone: values.phone.trim(),
+        email: values.email.trim(),
+        address: values.address.trim(),
+        bio: values.bio.trim(),
         is_verified: values.is_verified,
         is_active: values.is_active,
         clear_avatar: clearAvatar && !logoFile,
-        admin_username: values.admin_username?.trim() || "",
-        admin_password: values.admin_password || "",
-        admin_email: values.admin_email?.trim() || "",
-        admin_phone: values.admin_phone?.trim() || "",
+        admin_username: values.admin_username.trim(),
+        admin_password: values.admin_password,
+        admin_email: values.admin_email.trim(),
+        admin_phone: values.admin_phone.trim(),
       };
-
       if (editing) {
         await updateManageCompany(editing.id, payload, logoFile);
-        message.success("Компани шинэчлэгдлээ");
+        toast.success("Компани шинэчлэгдлээ");
       } else {
         await createManageCompany(payload, logoFile);
-        message.success("Компани болон company admin үүслээ");
+        toast.success("Компани болон company admin үүслээ");
       }
-      setModalOpen(false);
-      resetLogoState();
+      setOpen(false);
       await load();
-    } catch (err: unknown) {
-      const detail =
-        err && typeof err === "object" && "response" in err
-          ? (err as {
-              response?: {
-                data?: Record<string, string[] | string>;
-              };
-            }).response?.data
-          : undefined;
-      const firstFieldError =
-        detail &&
-        Object.values(detail).find((v) => Array.isArray(v) && typeof v[0] === "string")?.[0];
-      const msg =
-        (typeof firstFieldError === "string" ? firstFieldError : undefined) ||
-        (typeof detail?.detail === "string" ? detail.detail : undefined) ||
-        "Хадгалахад алдаа гарлаа";
-      message.error(msg);
+    } catch (err) {
+      toast.error(apiErrorMessage(err, "Хадгалахад алдаа гарлаа"));
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleDelete = (company: Agent) => {
-    Modal.confirm({
-      title: "Компани идэвхгүй болгох",
-      content: `«${company.company_name || company.display_label}» компанийг идэвхгүй болгох уу?`,
-      okText: "Тийм",
-      okType: "danger",
-      cancelText: "Үгүй",
-      onOk: async () => {
-        try {
-          await deleteManageCompany(company.id);
-          message.success("Компани идэвхгүй боллоо");
-          await load();
-        } catch {
-          message.error("Устгахад алдаа гарлаа");
-        }
-      },
-    });
+  const handleDeactivate = async (company: Agent) => {
+    try {
+      await deleteManageCompany(company.id);
+      toast.success("Компани идэвхгүй боллоо");
+      await load();
+    } catch {
+      toast.error("Идэвхгүй болгоход алдаа гарлаа");
+    }
   };
 
-  const uploadProps = useMemo(
-    () => ({
-      accept: "image/png,image/jpeg,image/webp,image/gif",
-      maxCount: 1,
-      showUploadList: false,
-      beforeUpload: (file: File) => {
-        const ok = file.size <= 8 * 1024 * 1024;
-        if (!ok) {
-          message.error("Logo хамгийн ихдээ 8MB байх ёстой");
-          return Upload.LIST_IGNORE;
-        }
-        setLogoFile(file);
-        setClearAvatar(false);
-        setLogoPreview(URL.createObjectURL(file));
-        return false;
-      },
-    }),
-    [],
-  );
+  const pickLogo = (file?: File) => {
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) {
+      toast.error("Logo хамгийн ихдээ 8MB байх ёстой");
+      return;
+    }
+    setLogoFile(file);
+    setClearAvatar(false);
+    setLogoPreview(URL.createObjectURL(file));
+  };
 
-  const columns: ColumnsType<Agent> = [
+  const columns: Column<Agent>[] = [
     {
-      title: "Компани",
       key: "name",
-      render: (_, record) => (
-        <div className="flex items-center gap-3">
-          <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#183E95]/10 text-sm font-bold text-[#183E95]">
-            {record.avatar_url ? (
-              <Image
-                src={record.avatar_url}
-                alt={record.company_name || record.display_label}
-                fill
-                className="object-cover"
-                unoptimized
-              />
-            ) : (
-              (record.company_name || record.display_label || "?").slice(0, 2).toUpperCase()
-            )}
-          </div>
+      header: "Компани",
+      cell: (r) => (
+        <div className="flex min-w-0 items-center gap-2">
+          <Avatar className="size-7 rounded-md">
+            {r.avatar_url ? <AvatarImage src={r.avatar_url} alt={nameOf(r)} /> : null}
+            <AvatarFallback className="rounded-md text-[10px]">{nameOf(r).slice(0, 2).toUpperCase()}</AvatarFallback>
+          </Avatar>
           <div className="min-w-0">
-            <Link
-              href={`/agents/${record.id}`}
-              className="font-medium text-[#183E95] hover:underline"
-            >
-              {record.company_name || record.display_label}
+            <Link href={`/agents/${r.id}`} className="block truncate font-medium text-primary hover:underline">
+              {nameOf(r)}
             </Link>
-            {record.address ? (
-              <div className="truncate text-xs text-slate-400">{record.address}</div>
-            ) : null}
+            {r.address ? <p className="max-w-64 truncate text-[11px] text-muted-foreground">{r.address}</p> : null}
           </div>
         </div>
       ),
     },
     {
-      title: "Холбоо барих",
       key: "contact",
-      width: 200,
-      render: (_, record) => (
-        <div className="text-sm">
-          <div>{record.phone || "—"}</div>
-          <div className="truncate text-slate-400">{record.email || "—"}</div>
+      header: "Холбоо барих",
+      cell: (r) => (
+        <div className="leading-tight">
+          <p>{r.phone || "—"}</p>
+          <p className="max-w-48 truncate text-[11px] text-muted-foreground">{r.email || "—"}</p>
         </div>
       ),
     },
     {
-      title: "Admin",
       key: "admin",
-      width: 160,
-      render: (_, record) =>
-        record.admin?.username ? (
-          <div className="text-sm">
-            <div className="font-medium">{record.admin.username}</div>
-            <div className="truncate text-xs text-slate-400">{record.admin.email || "—"}</div>
+      header: "Admin",
+      cell: (r) =>
+        r.admin?.username ? (
+          <div className="leading-tight">
+            <p className="font-medium">{r.admin.username}</p>
+            <p className="max-w-40 truncate text-[11px] text-muted-foreground">{r.admin.email || "—"}</p>
           </div>
         ) : (
-          <Tag color="orange">Admin байхгүй</Tag>
+          <Badge variant="warning">Admin байхгүй</Badge>
         ),
     },
+    { key: "members", header: "Агент", align: "right", cell: (r) => <span className="tabular-nums">{r.member_count ?? "—"}</span> },
+    { key: "props", header: "Зар", align: "right", cell: (r) => <span className="tabular-nums">{r.property_count ?? "—"}</span> },
     {
-      title: "Агент",
-      dataIndex: "member_count",
-      key: "members",
-      width: 90,
-      render: (count?: number) => count ?? "—",
-    },
-    {
-      title: "Зар",
-      dataIndex: "property_count",
-      key: "properties",
-      width: 80,
-      render: (count?: number) => count ?? "—",
-    },
-    {
-      title: "Төлөв",
       key: "status",
-      width: 170,
-      render: (_, record) => (
-        <Space size={4} wrap>
-          {record.is_verified ? <Tag color="blue">Баталгаажсан</Tag> : <Tag>Бүртгэлтэй</Tag>}
+      header: "Төлөв",
+      cell: (r) => (
+        <div className="flex flex-wrap gap-1">
+          {r.is_verified ? <Badge variant="info">Баталгаажсан</Badge> : <Badge variant="muted">Бүртгэлтэй</Badge>}
           {isStaff ? (
-            record.is_active === false ? (
-              <Tag color="default">Идэвхгүй</Tag>
-            ) : (
-              <Tag color="green">Идэвхтэй</Tag>
-            )
+            r.is_active === false ? <Badge variant="muted">Идэвхгүй</Badge> : <Badge variant="success">Идэвхтэй</Badge>
           ) : null}
-        </Space>
+        </div>
       ),
     },
     {
-      title: "Үйлдэл",
       key: "actions",
-      width: isStaff ? 120 : 100,
-      render: (_, record) =>
+      header: "",
+      align: "right",
+      cell: (r) =>
         isStaff ? (
-          <Space>
-            <Button type="text" icon={<EditOutlined />} onClick={() => openEdit(record)} />
-            <Button
-              type="text"
-              danger
-              icon={<DeleteOutlined />}
-              onClick={() => handleDelete(record)}
-              disabled={record.is_active === false}
-            />
-          </Space>
+          <div className="flex justify-end gap-0.5">
+            <Button size="icon-sm" variant="ghost" aria-label="Засах" onClick={() => openForm(r)}>
+              <Pencil />
+            </Button>
+            <ConfirmButton
+              title="Компани идэвхгүй болгох"
+              description={`«${nameOf(r)}» компанийг идэвхгүй болгох уу?`}
+              destructive
+              onConfirm={() => handleDeactivate(r)}
+            >
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label="Идэвхгүй болгох"
+                className="text-destructive hover:text-destructive"
+                disabled={r.is_active === false}
+              >
+                <Power />
+              </Button>
+            </ConfirmButton>
+          </div>
         ) : (
-          <Link href={`/agents/${record.id}`} className="text-sm text-[#183E95] hover:underline">
+          <Link href={`/agents/${r.id}`} className="text-xs text-primary hover:underline">
             Дэлгэрэнгүй
           </Link>
         ),
     },
   ];
 
+  const hasAdmin = Boolean(editing?.admin);
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <Title level={3} className="!mb-1">
-            Компаниуд
-          </Title>
-          <Paragraph type="secondary" className="!mb-0">
-            {isStaff
-              ? "Agent company-ийн нэр, logo, танилцуулга, хаяг, холбоо барих мэдээллийг бүрэн удирдах"
-              : "Платформ дээрх байгууллага, агентлаг"}
-          </Paragraph>
-        </div>
-        {isStaff ? (
-          <Button type="primary" icon={<PlusOutlined />} size="large" onClick={openCreate}>
-            Шинэ компани
-          </Button>
-        ) : null}
-      </div>
+    <div>
+      <PageHeader
+        title="Компаниуд"
+        description={
+          isStaff
+            ? "Агент компанийн нэр, logo, танилцуулга, холбоо барих мэдээлэл болон admin эрх"
+            : "Платформ дээрх байгууллага, агентлаг"
+        }
+        actions={
+          isStaff ? (
+            <Button size="sm" onClick={() => openForm(null)}>
+              <Plus /> Шинэ компани
+            </Button>
+          ) : null
+        }
+      />
 
-      <Card className="shadow-sm">
-        <div className="mb-4 flex flex-wrap gap-3">
-          <Input
-            placeholder="Компани хайх..."
-            prefix={<SearchOutlined />}
-            allowClear
-            size="large"
-            className="max-w-md"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onPressEnter={() => setQuery(search.trim())}
-          />
-          {isStaff ? (
-            <Select
-              size="large"
-              className="w-40"
-              value={statusFilter}
-              onChange={setStatusFilter}
-              options={[
-                { value: "all", label: "Бүгд" },
-                { value: "active", label: "Идэвхтэй" },
-                { value: "inactive", label: "Идэвхгүй" },
-              ]}
-            />
-          ) : null}
-          <Button
-            size="large"
-            onClick={() => {
-              setQuery(search.trim());
-            }}
-          >
-            Хайх
-          </Button>
-        </div>
+      <DataTable
+        columns={columns}
+        rows={companies}
+        rowKey={(r) => r.id}
+        loading={loading}
+        emptyText="Компани олдсонгүй"
+        toolbar={
+          <>
+            <SearchInput value={query} onSearch={setQuery} placeholder="Компани хайх..." />
+            {isStaff ? (
+              <FilterSelect
+                placeholder="Төлөв"
+                value={statusFilter}
+                onChange={setStatusFilter}
+                options={[
+                  { value: "active", label: "Идэвхтэй" },
+                  { value: "inactive", label: "Идэвхгүй" },
+                ]}
+              />
+            ) : null}
+            <span className="ml-auto text-xs text-muted-foreground">{companies.length} компани</span>
+          </>
+        }
+      />
 
-        <Table
-          columns={columns}
-          dataSource={companies}
-          rowKey="id"
-          loading={loading}
-          pagination={false}
-          locale={{ emptyText: "Компани олдсонгүй" }}
-        />
-      </Card>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-xl">
+          <SheetHeader>
+            <SheetTitle>{editing ? `Компани засах · ${nameOf(editing)}` : "Шинэ компани"}</SheetTitle>
+            <SheetDescription>Шаардлагатай талбарыг * тэмдэглэсэн.</SheetDescription>
+          </SheetHeader>
 
-      <Modal
-        title={editing ? "Компани засах" : "Шинэ компани"}
-        open={modalOpen}
-        onCancel={() => {
-          setModalOpen(false);
-          resetLogoState();
-        }}
-        onOk={handleSubmit}
-        confirmLoading={submitting}
-        okText="Хадгалах"
-        cancelText="Болих"
-        width={720}
-        destroyOnClose
-      >
-        <Form form={form} layout="vertical" className="mt-4">
-          <Form.Item label="Logo">
-            <div className="flex flex-wrap items-center gap-4">
-              <div className="relative flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-slate-200 bg-slate-50 text-[#183E95]">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">
+            <div className="flex items-center gap-3">
+              <div className="flex size-16 items-center justify-center overflow-hidden rounded-lg border border-dashed bg-muted/40">
                 {logoPreview && !clearAvatar ? (
-                  <Image src={logoPreview} alt="Logo" fill className="object-cover" unoptimized />
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={logoPreview} alt="Logo" className="size-full object-cover" />
                 ) : (
-                  <Text type="secondary">Logo</Text>
+                  <Building2 className="size-6 text-muted-foreground" />
                 )}
               </div>
-              <Space wrap>
-                <Upload {...uploadProps} fileList={[] as UploadFile[]}>
-                  <Button icon={<UploadOutlined />}>Зураг сонгох</Button>
-                </Upload>
-                {logoPreview && !clearAvatar ? (
-                  <Button
-                    danger
-                    type="link"
-                    onClick={() => {
-                      setLogoFile(null);
-                      setLogoPreview(null);
-                      setClearAvatar(true);
-                    }}
-                  >
-                    Устгах
+              <div className="space-y-1">
+                <div className="flex gap-1.5">
+                  <Button size="sm" variant="outline" onClick={() => fileRef.current?.click()}>
+                    <ImagePlus /> Logo сонгох
                   </Button>
-                ) : null}
-              </Space>
+                  {logoPreview && !clearAvatar ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-destructive hover:text-destructive"
+                      onClick={() => {
+                        setLogoFile(null);
+                        setLogoPreview(null);
+                        setClearAvatar(true);
+                      }}
+                    >
+                      <Trash2 /> Устгах
+                    </Button>
+                  ) : null}
+                </div>
+                <p className="text-[11px] text-muted-foreground">PNG, JPG, WEBP, GIF · хамгийн ихдээ 8MB</p>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  hidden
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  onChange={(e) => {
+                    pickLogo(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+              </div>
             </div>
-            <Text type="secondary" className="mt-2 block text-xs">
-              PNG, JPG, WEBP — хамгийн ихдээ 8MB
-            </Text>
-          </Form.Item>
 
-          <Form.Item
-            name="company_name"
-            label="Компанийн нэр"
-            rules={[{ required: true, message: "Нэр оруулна уу" }]}
-          >
-            <Input placeholder="RE/MAX HUB" size="large" />
-          </Form.Item>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Компанийн нэр" required error={errors.company_name}>
+                <Input
+                  value={values.company_name}
+                  placeholder="RE/MAX HUB"
+                  onChange={(e) => set("company_name", e.target.value)}
+                  aria-invalid={Boolean(errors.company_name)}
+                />
+              </Field>
+              <Field label="Slug" hint="Хоосон бол нэрээс автоматаар үүснэ">
+                <Input value={values.slug} placeholder="remax-hub" onChange={(e) => set("slug", e.target.value)} />
+              </Field>
+            </div>
+            <Field label="Танилцуулга" hint="Компанийн богино танилцуулга">
+              <Textarea rows={3} value={values.bio} onChange={(e) => set("bio", e.target.value)} />
+            </Field>
+            <Field label="Хаяг / байршил">
+              <Textarea rows={2} value={values.address} onChange={(e) => set("address", e.target.value)} />
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Утас">
+                <Input value={values.phone} placeholder="7711-2000" onChange={(e) => set("phone", e.target.value)} />
+              </Field>
+              <Field label="Имэйл" error={errors.email}>
+                <Input
+                  value={values.email}
+                  placeholder="hub@remax.mn"
+                  onChange={(e) => set("email", e.target.value)}
+                  aria-invalid={Boolean(errors.email)}
+                />
+              </Field>
+            </div>
 
-          <Form.Item name="slug" label="Slug" extra="Хоосон бол нэрээс автоматаар үүснэ">
-            <Input placeholder="remax-hub" />
-          </Form.Item>
+            <div className="divide-y rounded-lg border">
+              {(
+                [
+                  ["is_verified", "Баталгаажсан", "Нийтийн хуудсанд баталгаажсан тэмдэг харагдана"],
+                  ["is_active", "Идэвхтэй", "Идэвхгүй компани жагсаалтад харагдахгүй"],
+                ] as const
+              ).map(([key, label, hint]) => (
+                <label key={key} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <span>
+                    <span className="block text-[13px] font-medium">{label}</span>
+                    <span className="block text-[11px] text-muted-foreground">{hint}</span>
+                  </span>
+                  <Switch checked={values[key]} onCheckedChange={(c) => set(key, c)} />
+                </label>
+              ))}
+            </div>
 
-          <Form.Item
-            name="bio"
-            label="Танилцуулга"
-            extra="Компанийн богино танилцуулга / short description"
-          >
-            <TextArea
-              rows={4}
-              placeholder="+200 агенттай Монголын хамгийн том үл хөдлөх хөрөнгө зуучлалын брокер оффис..."
-            />
-          </Form.Item>
-
-          <Form.Item name="address" label="Хаяг / байршил">
-            <TextArea
-              rows={2}
-              placeholder="3rd floor, Encanto Mall, Bayanzurkh District, Ulaanbaatar, Mongolia"
-            />
-          </Form.Item>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Form.Item name="phone" label="Утас">
-              <Input placeholder="7711-2000" />
-            </Form.Item>
-            <Form.Item
-              name="email"
-              label="Имэйл"
-              rules={[{ type: "email", message: "Имэйл буруу байна" }]}
-            >
-              <Input placeholder="hub@remax.mn" />
-            </Form.Item>
-          </div>
-
-          <div className="flex flex-wrap gap-8">
-            <Form.Item name="is_verified" label="Баталгаажсан" valuePropName="checked">
-              <Switch />
-            </Form.Item>
-            <Form.Item name="is_active" label="Идэвхтэй" valuePropName="checked">
-              <Switch />
-            </Form.Item>
-          </div>
-
-          <div className="mt-2 rounded-2xl border border-slate-100 bg-slate-50/80 p-4">
-            <Text strong className="block text-[#183E95]">
-              Company admin эрх
-            </Text>
-            <Text type="secondary" className="mb-3 mt-1 block text-xs">
-              {editing?.admin
-                ? "Нууц үгийг хоосон үлдээвэл өөрчлөгдөхгүй. Admin урилгын код үүсгэж агентуудаа урих боломжтой."
-                : "Компани бүртгэхэд admin хэрэглэгч үүснэ. Энэ эрхээр урилгын код үүсгэнэ."}
-            </Text>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Form.Item
-                name="admin_username"
-                label="Admin хэрэглэгчийн нэр"
-                rules={
-                  editing?.admin
-                    ? []
-                    : [{ required: true, message: "Admin нэр оруулна уу" }]
-                }
-              >
-                <Input placeholder="remax_admin" autoComplete="off" />
-              </Form.Item>
-              <Form.Item
-                name="admin_password"
-                label={editing?.admin ? "Шинэ нууц үг (сонголттой)" : "Admin нууц үг"}
-                rules={
-                  editing?.admin
-                    ? [{ min: 6, message: "Хамгийн багадаа 6 тэмдэгт" }]
-                    : [
-                        { required: true, message: "Нууц үг оруулна уу" },
-                        { min: 6, message: "Хамгийн багадаа 6 тэмдэгт" },
-                      ]
-                }
-              >
-                <Input.Password placeholder="••••••••" autoComplete="new-password" />
-              </Form.Item>
-              <Form.Item name="admin_email" label="Admin имэйл">
-                <Input placeholder="admin@company.mn" />
-              </Form.Item>
-              <Form.Item name="admin_phone" label="Admin утас">
-                <Input placeholder="9911-0000" />
-              </Form.Item>
+            <div className="space-y-3 rounded-lg border bg-muted/30 p-3">
+              <div>
+                <p className="text-[13px] font-semibold">Company admin эрх</p>
+                <p className="text-[11px] text-muted-foreground">
+                  {hasAdmin
+                    ? "Нууц үгийг хоосон үлдээвэл өөрчлөгдөхгүй. Admin урилгын код үүсгэж агентуудаа урина."
+                    : "Компани бүртгэхэд admin хэрэглэгч үүснэ. Энэ эрхээр урилгын код үүсгэнэ."}
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Admin хэрэглэгчийн нэр" required={!hasAdmin} error={errors.admin_username}>
+                  <Input
+                    value={values.admin_username}
+                    placeholder="remax_admin"
+                    autoComplete="off"
+                    onChange={(e) => set("admin_username", e.target.value)}
+                    aria-invalid={Boolean(errors.admin_username)}
+                  />
+                </Field>
+                <Field
+                  label={hasAdmin ? "Шинэ нууц үг (сонголттой)" : "Admin нууц үг"}
+                  required={!hasAdmin}
+                  error={errors.admin_password}
+                >
+                  <Input
+                    type="password"
+                    value={values.admin_password}
+                    placeholder="••••••••"
+                    autoComplete="new-password"
+                    onChange={(e) => set("admin_password", e.target.value)}
+                    aria-invalid={Boolean(errors.admin_password)}
+                  />
+                </Field>
+                <Field label="Admin имэйл">
+                  <Input
+                    value={values.admin_email}
+                    placeholder="admin@company.mn"
+                    onChange={(e) => set("admin_email", e.target.value)}
+                  />
+                </Field>
+                <Field label="Admin утас">
+                  <Input
+                    value={values.admin_phone}
+                    placeholder="9911-0000"
+                    onChange={(e) => set("admin_phone", e.target.value)}
+                  />
+                </Field>
+              </div>
             </div>
           </div>
-        </Form>
-      </Modal>
+
+          <div className="flex items-center justify-end gap-2 border-t bg-muted/30 px-4 py-2.5">
+            <Button variant="outline" onClick={() => setOpen(false)}>
+              Болих
+            </Button>
+            <Button onClick={() => void handleSubmit()} disabled={submitting}>
+              {submitting ? <Loader2 className="animate-spin" /> : null}
+              Хадгалах
+            </Button>
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

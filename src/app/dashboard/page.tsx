@@ -20,6 +20,7 @@ import { useEffect, useState } from "react";
 import { formatListingPrice } from "@/components/dashboard/listingForm";
 import { type Column, DataTable } from "@/components/erp/DataTable";
 import { StatusDot } from "@/components/erp/ListingStatusSelect";
+import { Meter } from "@/components/erp/Meter";
 import { PageHeader } from "@/components/erp/PageHeader";
 import { StatCard } from "@/components/erp/StatCard";
 import { CategoryIcon } from "@/components/icons/CategoryIcon";
@@ -359,22 +360,3 @@ export default function DashboardPage() {
   );
 }
 
-function Meter({ label, used, max }: { label: string; used: number; max: number }) {
-  const pct = Math.min(100, Math.round((used / Math.max(max, 1)) * 100));
-  return (
-    <div className="space-y-1">
-      <div className="flex justify-between text-xs">
-        <span className="text-muted-foreground">{label}</span>
-        <span className="tabular-nums">
-          {formatCount(used)} / {formatCount(max)}
-        </span>
-      </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-        <div
-          className={cn("h-full rounded-full", pct >= 90 ? "bg-amber-500" : "bg-primary")}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-    </div>
-  );
-}
