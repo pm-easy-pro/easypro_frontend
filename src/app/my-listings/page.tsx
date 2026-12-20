@@ -4,7 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { Button, Empty, Pagination, Select, Tag, message } from "antd";
-import { ArrowLeft, Eye, Plus } from "lucide-react";
+import { ArrowLeft, Eye, Plus, Rocket } from "lucide-react";
+
+import { PromoteDialog } from "@/components/billing/PromoteDialog";
 
 import {
   LISTING_STATUS_COLOR,
@@ -14,7 +16,9 @@ import {
 import { ListingStatusControl } from "@/components/listing/ListingStatusControl";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { AuthLoadingScreen, useRequireAuth } from "@/hooks/useRequireAuth";
-import { fetchManageProperties, updateManageProperty } from "@/lib/api";
+import { fetchManageProperties, renewListing, updateManageProperty } from "@/lib/api";
+import { promoActiveUntil } from "@/lib/pricing";
+import { apiErrorMessage } from "@/lib/utils";
 import { getPostPropertyHref } from "@/lib/auth-routes";
 import { useAuth } from "@/providers/AuthProvider";
 import type { Property } from "@/types";
@@ -30,6 +34,7 @@ function MyListingsContent() {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string | undefined>();
   const [statusSavingId, setStatusSavingId] = useState<number | null>(null);
+  const [promoting, setPromoting] = useState<Property | null>(null);
 
   const load = useCallback(async (p: number, status?: string) => {
     setLoading(true);
@@ -72,6 +77,19 @@ function MyListingsContent() {
       );
     } catch {
       message.error("Төлөв солиход алдаа гарлаа");
+    } finally {
+      setStatusSavingId(null);
+    }
+  };
+
+  const handleRenew = async (property: Property) => {
+    setStatusSavingId(property.id);
+    try {
+      const res = await renewListing(property.id);
+      message.success(res.message);
+      await load(page, statusFilter);
+    } catch (err) {
+      message.error(apiErrorMessage(err));
     } finally {
       setStatusSavingId(null);
     }
@@ -211,14 +229,42 @@ function MyListingsContent() {
                         />
                       </div>
 
-                      {property.status === "active" ? (
-                        <Link
-                          href={`/properties/${property.id}`}
-                          className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-[#183E95] hover:underline"
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                          Нийтэд харах
-                        </Link>
+                      {property.expires_at && !promoActiveUntil(property.expires_at) ? (
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          <Tag color="red">Хугацаа дууссан</Tag>
+                          <Button
+                            size="small"
+                            loading={statusSavingId === property.id}
+                            onClick={() => void handleRenew(property)}
+                          >
+                            Сунгах
+                          </Button>
+                        </div>
+                      ) : property.status === "active" ? (
+                        <div className="mt-3 flex flex-wrap items-center gap-3">
+                          <Link
+                            href={`/properties/${property.id}`}
+                            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#183E95] hover:underline"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            Нийтэд харах
+                          </Link>
+                          <Button
+                            size="small"
+                            icon={<Rocket className="h-3.5 w-3.5" />}
+                            onClick={() => setPromoting(property)}
+                          >
+                            Сурталчлах
+                          </Button>
+                          {property.is_vip ? <Tag color="blue">VIP</Tag> : null}
+                          {property.is_featured && !property.is_vip ? <Tag color="gold">Онцгой</Tag> : null}
+                          {property.is_urgent ? <Tag color="red">Яаралтай</Tag> : null}
+                          {property.expires_at ? (
+                            <span className="text-xs text-slate-400">
+                              {new Date(property.expires_at).toLocaleDateString("mn-MN")} хүртэл
+                            </span>
+                          ) : null}
+                        </div>
                       ) : (
                         <p className="mt-3 text-xs text-slate-400">
                           Энэ төлөвтэй зар нийтийн жагсаалтад харагдахгүй
@@ -244,6 +290,15 @@ function MyListingsContent() {
           </div>
         ) : null}
       </div>
+      <PromoteDialog
+        property={promoting}
+        open={promoting !== null}
+        onOpenChange={(o) => !o && setPromoting(null)}
+        onDone={(msg) => {
+          message.success(msg);
+          void load(page, statusFilter);
+        }}
+      />
       <SiteFooter />
     </div>
   );
