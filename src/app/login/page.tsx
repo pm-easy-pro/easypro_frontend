@@ -760,10 +760,9 @@ function BrandPanel() {
       </Link>
 
       <div className="relative z-10 max-w-xl">
-        <h2 className="text-4xl font-bold leading-[1.15] tracking-tight text-white xl:text-5xl">
-          Таны дараагийн гэр
-          <br />
-          <span className="text-amber-300">эндээс эхэлнэ.</span>
+        <h2 className="text-4xl font-bold leading-[1.2] tracking-tight text-balance text-white xl:text-[44px]">
+          Монголын шинэ үеийн{" "}
+          <span className="text-amber-300">үл хөдлөх зуучлалын платформ</span>
         </h2>
         <ul className="mt-8 space-y-3.5">
           {[
