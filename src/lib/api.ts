@@ -184,6 +184,16 @@ export async function fetchManageAgents(params?: {
   return data;
 }
 
+export async function fetchManageAgent(id: string | number) {
+  const { data } = await api.get<Agent>(`/agents/manage/${id}/`);
+  return data;
+}
+
+export async function fetchManageCompany(id: string | number) {
+  const { data } = await api.get<Agent>(`/agents/companies/manage/${id}/`);
+  return data;
+}
+
 export async function fetchAgent(id: string | number) {
   const { data } = await api.get<Agent>(`/agents/${id}/`);
   return data;
@@ -535,6 +545,8 @@ export async function fetchManageProperties(params?: {
   status?: string;
   internal?: boolean;
   older_than_days?: number;
+  agent?: number;
+  organization?: number;
   page?: number;
   page_size?: number;
 }) {
