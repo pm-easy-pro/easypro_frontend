@@ -2,10 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  APIProvider,
-  useMapsLibrary,
-} from "@vis.gl/react-google-maps";
-import {
   Baby,
   Bus,
   Coffee,
@@ -17,7 +13,14 @@ import {
 
 import { useAmenityPin } from "@/components/property/AmenityPinContext";
 
-const API_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "";
+/** Free OpenStreetMap POI search (no key). Second URL is a fallback mirror. */
+const OVERPASS_URLS = [
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
+];
+const OVERPASS_TIMEOUT_MS = 12000;
+const CACHE_PREFIX = "easypro:nearby:";
 const RADIUS_M = 2000;
 const PER_CATEGORY = 5;
 
@@ -103,22 +106,64 @@ function formatDistance(m: number) {
   return `${(m / 1000).toFixed(1)} км`;
 }
 
-function searchNearby(
-  service: google.maps.places.PlacesService,
-  request: google.maps.places.PlaceSearchRequest,
-): Promise<google.maps.places.PlaceResult[]> {
-  return new Promise((resolve) => {
-    service.nearbySearch(request, (results, status) => {
-      if (
-        status === google.maps.places.PlacesServiceStatus.OK &&
-        results
-      ) {
-        resolve(results);
-      } else {
-        resolve([]);
+const CATEGORY_FILTERS: Record<AmenityCategory, string> = {
+  school: '["amenity"="school"]',
+  kindergarten: '["amenity"="kindergarten"]',
+  shopping: '["shop"~"^(mall|supermarket|department_store)$"]',
+  cafe: '["amenity"="cafe"]',
+  pharmacy: '["amenity"="pharmacy"]',
+  bus_stop: '["highway"="bus_stop"]',
+};
+
+interface OverpassElement {
+  type: string;
+  id: number;
+  lat?: number;
+  lon?: number;
+  center?: { lat: number; lon: number };
+  tags?: Record<string, string>;
+}
+
+function categorize(tags: Record<string, string>): AmenityCategory | null {
+  if (tags.amenity === "school") return "school";
+  if (tags.amenity === "kindergarten") return "kindergarten";
+  if (tags.amenity === "cafe") return "cafe";
+  if (tags.amenity === "pharmacy") return "pharmacy";
+  if (tags.highway === "bus_stop") return "bus_stop";
+  if (tags.shop && /^(mall|supermarket|department_store)$/.test(tags.shop)) return "shopping";
+  return null;
+}
+
+/** Public Overpass servers are sometimes busy: try each mirror with a timeout. */
+async function fetchOverpass(query: string, signal: AbortSignal): Promise<OverpassElement[]> {
+  let lastErr: unknown;
+  for (const url of OVERPASS_URLS) {
+    if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+    const ctrl = new AbortController();
+    const onAbort = () => ctrl.abort();
+    signal.addEventListener("abort", onAbort);
+    const timer = setTimeout(() => ctrl.abort(), OVERPASS_TIMEOUT_MS);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        body: new URLSearchParams({ data: query }),
+        signal: ctrl.signal,
+      });
+      if (!res.ok) throw new Error(`Overpass ${res.status}`);
+      const json = (await res.json()) as { elements?: OverpassElement[]; remark?: string };
+      if (!json.elements || (json.elements.length === 0 && json.remark)) {
+        throw new Error(json.remark || "Overpass empty");
       }
-    });
-  });
+      return json.elements;
+    } catch (err) {
+      if (signal.aborted) throw err;
+      lastErr = err;
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", onAbort);
+    }
+  }
+  throw lastErr;
 }
 
 function NearbyAmenitiesInner({
@@ -128,7 +173,6 @@ function NearbyAmenitiesInner({
   latitude: number;
   longitude: number;
 }) {
-  const placesLib = useMapsLibrary("places");
   const amenityPin = useAmenityPin();
   const [places, setPlaces] = useState<NearbyPlace[]>([]);
   const [loading, setLoading] = useState(true);
@@ -137,126 +181,82 @@ function NearbyAmenitiesInner({
   const selectedId = amenityPin?.selectedPin?.id ?? null;
 
   useEffect(() => {
-    if (!placesLib) return;
+    const controller = new AbortController();
+    const around = `(around:${RADIUS_M},${latitude},${longitude})`;
+    const query =
+      "[out:json][timeout:25];" +
+      (Object.keys(CATEGORY_FILTERS) as AmenityCategory[])
+        .map((c) => `nwr${around}${CATEGORY_FILTERS[c]}[name];out center 60;`)
+        .join("");
 
-    let cancelled = false;
-    const container = document.createElement("div");
-    const service = new placesLib.PlacesService(container);
-    const location = { lat: latitude, lng: longitude };
+    const cacheKey = `${CACHE_PREFIX}${latitude.toFixed(4)},${longitude.toFixed(4)}`;
 
     async function load() {
+      try {
+        const cached = sessionStorage.getItem(cacheKey);
+        if (cached) {
+          setPlaces(JSON.parse(cached) as NearbyPlace[]);
+          setError(false);
+          setLoading(false);
+          return;
+        }
+      } catch {
+        /* ignore storage errors */
+      }
       setLoading(true);
       setError(false);
       try {
-        const [schools, kindergartens, shopping, cafes, pharmacies, busStops] =
-          await Promise.all([
-            searchNearby(service, {
-              location,
-              radius: RADIUS_M,
-              type: "school",
-            }),
-            searchNearby(service, {
-              location,
-              radius: RADIUS_M,
-              keyword: "цэцэрлэг kindergarten",
-              type: "school",
-            }),
-            searchNearby(service, {
-              location,
-              radius: RADIUS_M,
-              type: "shopping_mall",
-            }),
-            searchNearby(service, {
-              location,
-              radius: RADIUS_M,
-              type: "cafe",
-            }),
-            searchNearby(service, {
-              location,
-              radius: RADIUS_M,
-              type: "pharmacy",
-            }),
-            searchNearby(service, {
-              location,
-              radius: RADIUS_M,
-              type: "bus_station",
-            }),
-          ]);
-
-        const shoppingExtra = await searchNearby(service, {
-          location,
-          radius: RADIUS_M,
-          type: "supermarket",
-        });
-
-        const mapResult = (
-          results: google.maps.places.PlaceResult[],
-          category: AmenityCategory,
-        ): NearbyPlace[] =>
-          results
-            .filter((r) => r.place_id && r.name && r.geometry?.location)
-            .map((r) => {
-              const loc = r.geometry!.location!;
-              const lat = typeof loc.lat === "function" ? loc.lat() : Number(loc.lat);
-              const lng = typeof loc.lng === "function" ? loc.lng() : Number(loc.lng);
-              return {
-                id: r.place_id!,
-                name: r.name!,
-                address: r.vicinity || r.formatted_address || "",
-                distanceM: haversineMeters(latitude, longitude, lat, lng),
-                rating: r.rating,
-                category,
-                lat,
-                lng,
-              };
-            })
-            .sort((a, b) => a.distanceM - b.distanceM)
-            .slice(0, PER_CATEGORY);
-
-        // Kindergarten: prefer names mentioning цэцэрлэг / kindergarten / preschool
-        const kinderFiltered = kindergartens.filter((r) => {
-          const n = (r.name || "").toLowerCase();
-          return (
-            n.includes("цэцэрлэг") ||
-            n.includes("kindergarten") ||
-            n.includes("preschool") ||
-            n.includes("ясли")
-          );
-        });
-        const kinderSource =
-          kinderFiltered.length > 0 ? kinderFiltered : kindergartens;
-
-        // Deduplicate shopping mall + supermarket
-        const shoppingMerged = [...shopping, ...shoppingExtra];
+        const elements = await fetchOverpass(query, controller.signal);
         const seen = new Set<string>();
-        const shoppingUnique = shoppingMerged.filter((r) => {
-          if (!r.place_id || seen.has(r.place_id)) return false;
-          seen.add(r.place_id);
-          return true;
-        });
+        const byCategory: Partial<Record<AmenityCategory, NearbyPlace[]>> = {};
 
-        const all = [
-          ...mapResult(schools, "school"),
-          ...mapResult(kinderSource, "kindergarten"),
-          ...mapResult(shoppingUnique, "shopping"),
-          ...mapResult(cafes, "cafe"),
-          ...mapResult(pharmacies, "pharmacy"),
-          ...mapResult(busStops, "bus_stop"),
-        ].sort((a, b) => a.distanceM - b.distanceM);
+        for (const el of elements) {
+          const tags = el.tags || {};
+          const category = categorize(tags);
+          const lat = el.lat ?? el.center?.lat;
+          const lng = el.lon ?? el.center?.lon;
+          const name = tags["name:mn"] || tags.name;
+          if (!category || lat == null || lng == null || !name) continue;
+          const id = `${el.type}/${el.id}`;
+          if (seen.has(id)) continue;
+          seen.add(id);
+          const address = [tags["addr:street"], tags["addr:housenumber"]]
+            .filter(Boolean)
+            .join(" ");
+          (byCategory[category] ||= []).push({
+            id,
+            name,
+            address,
+            distanceM: haversineMeters(latitude, longitude, lat, lng),
+            category,
+            lat,
+            lng,
+          });
+        }
 
-        if (!cancelled) setPlaces(all);
-      } catch {
-        if (!cancelled) setError(true);
-      } finally {
-        if (!cancelled) setLoading(false);
+        const all = Object.values(byCategory)
+          .flatMap((list) =>
+            (list || []).sort((a, b) => a.distanceM - b.distanceM).slice(0, PER_CATEGORY),
+          )
+          .sort((a, b) => a.distanceM - b.distanceM);
+
+        try {
+          sessionStorage.setItem(cacheKey, JSON.stringify(all));
+        } catch {
+          /* ignore storage errors */
+        }
+        setPlaces(all);
+        setLoading(false);
+      } catch (err) {
+        if ((err as Error)?.name === "AbortError") return;
+        setError(true);
+        setLoading(false);
       }
     }
 
     load();
-    return () => {
-      cancelled = true;
-    };
-  }, [placesLib, latitude, longitude]);
+    return () => controller.abort();
+  }, [latitude, longitude]);
 
   const filtered = useMemo(() => {
     if (activeTab === "all") return places;
@@ -293,7 +293,7 @@ function NearbyAmenitiesInner({
           <h2 className="text-lg font-bold text-slate-900 md:text-xl">Ойролцоох байршил</h2>
           <p className="mt-1 text-sm text-slate-500">
             {RADIUS_M / 1000} км радиус дахь сургууль, цэцэрлэг, худалдаа, кофе шоп, эмийн сан,
-            автобусны буудал
+            автобусны буудал · OpenStreetMap
           </p>
         </div>
       </div>
@@ -329,7 +329,7 @@ function NearbyAmenitiesInner({
 
       {!loading && error && (
         <p className="rounded-2xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
-          Ойролцоох газрын мэдээлэл ачаалахад алдаа гарлаа. Places API идэвхтэй эсэхийг шалгана уу.
+          Ойролцоох газрын мэдээлэл ачаалахад алдаа гарлаа. Дараа дахин оролдоно уу.
         </p>
       )}
 
@@ -422,15 +422,13 @@ export function NearbyAmenities({
   const lat = latitude != null && latitude !== "" ? Number(latitude) : NaN;
   const lng = longitude != null && longitude !== "" ? Number(longitude) : NaN;
 
-  if (!API_KEY || Number.isNaN(lat) || Number.isNaN(lng)) {
+  if (Number.isNaN(lat) || Number.isNaN(lng)) {
     return null;
   }
 
   return (
     <div className={className}>
-      <APIProvider apiKey={API_KEY} libraries={["places"]}>
-        <NearbyAmenitiesInner latitude={lat} longitude={lng} />
-      </APIProvider>
+      <NearbyAmenitiesInner latitude={lat} longitude={lng} />
     </div>
   );
 }
