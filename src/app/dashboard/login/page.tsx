@@ -49,7 +49,7 @@ function DashboardLoginForm() {
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-[#f4f6f9] px-4 py-10">
+    <div data-portal-shell className="flex min-h-dvh items-center justify-center bg-[#f4f6f9] px-4 py-10">
       <div className="w-full max-w-[420px]">
         <div className="mb-8 text-center">
           <Link href="/" className="inline-flex items-center gap-2.5">

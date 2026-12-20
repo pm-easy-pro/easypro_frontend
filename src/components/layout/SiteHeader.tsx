@@ -23,7 +23,7 @@ export function SiteHeader() {
     postHref.startsWith("http://") || postHref.startsWith("https://");
 
   return (
-    <header className="sticky top-0 z-50 border-b border-[#183E95]/10 bg-[#183E95] text-white shadow-md">
+    <header data-site-header className="sticky top-0 z-50 border-b border-[#183E95]/10 bg-[#183E95] text-white shadow-md">
       <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-3 px-4 md:h-16 md:gap-4 md:px-6">
         <Link href="/" className="flex shrink-0 items-center gap-2">
           <EasyProLogoMark />

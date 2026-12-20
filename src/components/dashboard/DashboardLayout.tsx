@@ -109,10 +109,17 @@ function isExternal(href: string) {
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const pathname = usePathname();
+  const rawPathname = usePathname();
   const router = useRouter();
   const { user, logout } = useAuth();
   const portal = usePortal();
+  // dashboard.easypro.mn / company.easypro.mn дээр middleware "/" → "/dashboard" гэж
+  // rewrite хийдэг тул browser-ын зам угтваргүй ирж болно. Дотоод зам руу хөрвүүлнэ.
+  const pathname = rawPathname.startsWith(portal.basePath)
+    ? rawPathname
+    : rawPathname === "/"
+      ? portal.basePath
+      : `${portal.basePath}${rawPathname}`;
 
   const [listingsOpen, setListingsOpen] = useState(() => pathname.includes("/listings"));
   const isStaff = Boolean(user?.is_staff);
@@ -302,7 +309,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="erp min-h-screen bg-slate-50 text-foreground">
+      <div data-portal-shell className="erp min-h-screen bg-slate-50 text-foreground">
         <aside
           className={cn(
             "fixed inset-y-0 left-0 z-40 hidden transition-[width] duration-200 lg:block",

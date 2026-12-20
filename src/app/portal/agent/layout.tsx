@@ -50,7 +50,7 @@ function AgentPortalGuard({ children }: { children: React.ReactNode }) {
   }, [user, loading, router, pathname, logout]);
 
   if (loading || !isIndividualAgent(user)) {
-    return <AuthLoadingScreen />;
+    return <AuthLoadingScreen portal />;
   }
 
   return (
@@ -69,7 +69,7 @@ export default function AgentPortalLayout({ children }: { children: React.ReactN
   }
 
   return (
-    <Suspense fallback={<AuthLoadingScreen />}>
+    <Suspense fallback={<AuthLoadingScreen portal />}>
       <AgentPortalGuard>{children}</AgentPortalGuard>
     </Suspense>
   );

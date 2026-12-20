@@ -37,7 +37,7 @@ function AgentCompanyGuard({ children }: { children: React.ReactNode }) {
   }, [user, loading, router, pathname, logout]);
 
   if (loading || !isCompanyAdminUser(user)) {
-    return <AuthLoadingScreen />;
+    return <AuthLoadingScreen portal />;
   }
 
   return (
@@ -56,7 +56,7 @@ export default function AgentLayout({ children }: { children: React.ReactNode })
   }
 
   return (
-    <Suspense fallback={<AuthLoadingScreen />}>
+    <Suspense fallback={<AuthLoadingScreen portal />}>
       <AgentCompanyGuard>{children}</AgentCompanyGuard>
     </Suspense>
   );

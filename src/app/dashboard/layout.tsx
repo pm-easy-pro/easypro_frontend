@@ -27,7 +27,7 @@ function DashboardStaffGuard({ children }: { children: React.ReactNode }) {
   }, [user, loading, router, pathname, logout]);
 
   if (loading || !user?.is_staff) {
-    return <AuthLoadingScreen />;
+    return <AuthLoadingScreen portal />;
   }
 
   return (
@@ -46,7 +46,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <Suspense fallback={<AuthLoadingScreen />}>
+    <Suspense fallback={<AuthLoadingScreen portal />}>
       <DashboardStaffGuard>{children}</DashboardStaffGuard>
     </Suspense>
   );
