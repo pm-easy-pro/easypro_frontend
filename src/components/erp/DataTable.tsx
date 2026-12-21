@@ -1,10 +1,10 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Inbox } from "lucide-react";
+import { ConfigProvider, Empty, Table } from "antd";
+import type { ColumnsType, TableProps } from "antd/es/table";
+import { Inbox } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { BRAND_COLOR } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 export type Column<T> = {
@@ -14,6 +14,30 @@ export type Column<T> = {
   className?: string;
   headClassName?: string;
   align?: "left" | "right" | "center";
+};
+
+/** Compact ERP tokens for antd Table, scoped so the public site keeps its own theme. */
+const tableTheme = {
+  token: {
+    colorPrimary: BRAND_COLOR,
+    colorLink: BRAND_COLOR,
+    borderRadius: 6,
+    fontSize: 13,
+    controlHeight: 28,
+    colorBorderSecondary: "#e2e8f0",
+  },
+  components: {
+    Table: {
+      headerBg: "#f8fafc",
+      headerColor: "#64748b",
+      headerSplitColor: "transparent",
+      rowHoverBg: "#f8fafc",
+      cellPaddingBlockSM: 6,
+      cellPaddingInlineSM: 10,
+      cellFontSizeSM: 13,
+    },
+    Pagination: { itemSizeSM: 26 },
+  },
 };
 
 export function DataTable<T>({
@@ -45,97 +69,66 @@ export function DataTable<T>({
   footer?: React.ReactNode;
   className?: string;
 }) {
-  const alignClass = (a?: Column<T>["align"]) =>
-    a === "right" ? "text-right" : a === "center" ? "text-center" : "";
-  const pages = page && pageSize && total != null ? Math.max(1, Math.ceil(total / pageSize)) : 0;
-  const from = page && pageSize ? (page - 1) * pageSize + 1 : 0;
-  const to = page && pageSize && total != null ? Math.min(total, page * pageSize) : 0;
+  const antColumns: ColumnsType<T> = columns.map((col) => ({
+    key: col.key,
+    title: col.header,
+    align: col.align,
+    className: cn("whitespace-nowrap", col.className),
+    onHeaderCell: () => ({ className: cn("!text-xs !font-medium", col.headClassName) }),
+    render: (_: unknown, row: T, index: number) => col.cell(row, index),
+  }));
+
+  const paginated = page != null && pageSize != null && total != null;
+  const pagination: TableProps<T>["pagination"] = paginated
+    ? {
+        current: page,
+        pageSize,
+        total,
+        size: "small",
+        showSizeChanger: false,
+        hideOnSinglePage: false,
+        className: "!my-0 !px-2.5 !py-1.5",
+        showTotal: (t, [from, to]) =>
+          footer ?? <span className="text-xs text-muted-foreground">{t ? `${from}–${to} / ${t.toLocaleString("en-US")}` : "0"}</span>,
+        onChange: (p) => onPageChange?.(p),
+      }
+    : false;
 
   return (
-    <div className={cn("overflow-hidden rounded-lg border bg-card shadow-xs", className)}>
-      {toolbar ? (
-        <div className="flex flex-wrap items-center gap-1.5 border-b bg-white px-2.5 py-2">{toolbar}</div>
-      ) : null}
-      <Table>
-        <TableHeader>
-          <TableRow className="hover:bg-transparent">
-            {columns.map((col) => (
-              <TableHead key={col.key} className={cn(alignClass(col.align), col.headClassName)}>
-                {col.header}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {loading && !rows.length ? (
-            Array.from({ length: 6 }).map((_, i) => (
-              <TableRow key={`s-${i}`}>
-                {columns.map((col) => (
-                  <TableCell key={col.key}>
-                    <Skeleton className="h-4 w-full max-w-40" />
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))
-          ) : rows.length === 0 ? (
-            <TableRow className="hover:bg-transparent">
-              <TableCell colSpan={columns.length} className="py-10 text-center text-muted-foreground">
-                <Inbox className="mx-auto mb-1.5 size-6 opacity-40" />
-                {emptyText}
-              </TableCell>
-            </TableRow>
-          ) : (
-            rows.map((row, i) => (
-              <TableRow
-                key={rowKey(row)}
-                className={cn(onRowClick && "cursor-pointer", loading && "opacity-60")}
-                onClick={(e) => {
-                  if (!onRowClick) return;
-                  const target = e.target as HTMLElement;
-                  if (target.closest("a,button,input,[role=combobox],[data-no-row-click]")) return;
-                  onRowClick(row);
-                }}
-              >
-                {columns.map((col) => (
-                  <TableCell key={col.key} className={cn(alignClass(col.align), col.className)}>
-                    {col.cell(row, i)}
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))
-          )}
-        </TableBody>
-      </Table>
-      {pages > 0 || footer ? (
-        <div className="flex items-center justify-between gap-2 border-t bg-white px-2.5 py-1.5 text-xs text-muted-foreground">
-          <div>{footer ?? (total ? `${from}–${to} / ${total.toLocaleString("en-US")}` : "0")}</div>
-          {pages > 1 && onPageChange ? (
-            <div className="flex items-center gap-1">
-              <Button
-                variant="outline"
-                size="icon-sm"
-                disabled={page! <= 1}
-                onClick={() => onPageChange(page! - 1)}
-                aria-label="Өмнөх"
-              >
-                <ChevronLeft />
-              </Button>
-              <span className="min-w-16 text-center tabular-nums">
-                {page} / {pages}
-              </span>
-              <Button
-                variant="outline"
-                size="icon-sm"
-                disabled={page! >= pages}
-                onClick={() => onPageChange(page! + 1)}
-                aria-label="Дараах"
-              >
-                <ChevronRight />
-              </Button>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
+    <ConfigProvider theme={tableTheme}>
+      <div className={cn("overflow-hidden rounded-lg border bg-card shadow-xs", className)}>
+        {toolbar ? (
+          <div className="flex flex-wrap items-center gap-1.5 border-b bg-white px-2.5 py-2">{toolbar}</div>
+        ) : null}
+        <Table<T>
+          size="small"
+          columns={antColumns}
+          dataSource={rows}
+          rowKey={(row) => rowKey(row)}
+          loading={loading}
+          pagination={pagination}
+          scroll={{ x: "max-content" }}
+          footer={!paginated && footer ? () => <span className="text-xs text-muted-foreground">{footer}</span> : undefined}
+          locale={{
+            emptyText: (
+              <Empty
+                image={<Inbox className="mx-auto size-6 text-muted-foreground opacity-40" />}
+                styles={{ image: { height: 28, marginBottom: 4 } }}
+                description={<span className="text-[13px] text-muted-foreground">{emptyText}</span>}
+              />
+            ),
+          }}
+          rowClassName={() => (onRowClick ? "cursor-pointer" : "")}
+          onRow={(row) => ({
+            onClick: (e) => {
+              if (!onRowClick) return;
+              const target = e.target as HTMLElement;
+              if (target.closest("a,button,input,[role=combobox],[data-no-row-click]")) return;
+              onRowClick(row);
+            },
+          })}
+        />
+      </div>
+    </ConfigProvider>
   );
 }
