@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { Phone, User } from "lucide-react";
@@ -10,6 +11,12 @@ interface PageProps {
 }
 
 export const dynamic = "force-dynamic";
+
+// Хувь хүний нэр, утастай хуудас тул хайлтын системд оруулахгүй.
+export const metadata: Metadata = {
+  title: "Зар оруулагчийн зарууд",
+  robots: { index: false, follow: true },
+};
 
 export default async function OwnerProfilePage({ params }: PageProps) {
   const { id } = await params;

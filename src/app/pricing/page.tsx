@@ -1,18 +1,19 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { Check, Rocket, Star } from "lucide-react";
 
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { fetchPromotionProducts, fetchSubscriptionPackages } from "@/lib/api";
 import { formatMnt, PLAN_COMPARE_ROWS, PROMOTION_META } from "@/lib/pricing";
+import { pageMetadata } from "@/lib/seo";
 import type { PromotionProduct, SubscriptionPackage } from "@/types";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Үнэ, багц — EasyPro",
-  description: "EasyPro агент, агентлагийн багц болон зар сурталчилгааны үнэ",
-};
+export const metadata = pageMetadata({
+  title: "Үнэ, багц",
+  description: "EasyPro агент, агентлагийн багц болон зар сурталчилгааны үнэ. Зар оруулах үнэгүй.",
+  path: "/pricing",
+});
 
 export default async function PricingPage() {
   let packages: SubscriptionPackage[] = [];

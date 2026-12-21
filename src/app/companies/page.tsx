@@ -1,17 +1,18 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { Building2, ChevronRight, MapPin, Search, ShieldCheck, Users } from "lucide-react";
 
 import { companyHref, ProfileAvatar } from "@/components/profile/ProfileParts";
 import { fetchAgent, fetchAgents, fetchProperties } from "@/lib/api";
+import { pageMetadata } from "@/lib/seo";
 import type { Agent } from "@/types";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Үл хөдлөхийн компаниуд | EasyPro",
+export const metadata = pageMetadata({
+  title: "Үл хөдлөхийн компаниуд",
   description: "EasyPro дээрх үл хөдлөх хөрөнгийн брокер компаниуд, тэдний зар болон агентууд.",
-};
+  path: "/companies",
+});
 
 interface PageProps {
   searchParams: Promise<{ q?: string }>;

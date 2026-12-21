@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cache } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ChevronRight, MapPin, ShieldCheck, Users } from "lucide-react";
@@ -13,8 +14,10 @@ import {
   Stat,
   uniquePhones,
 } from "@/components/profile/ProfileParts";
-import { fetchAgent, fetchProperties } from "@/lib/api";
-import type { Agent, Property } from "@/types";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { fetchAgent, fetchProperties, orNullIfMissing } from "@/lib/api";
+import { agentJsonLd, breadcrumbJsonLd, pageMetadata, shareImageUrl, truncate } from "@/lib/seo";
+import type { Property } from "@/types";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -38,23 +41,20 @@ async function listingsFor(agentId: number): Promise<Property[]> {
   }
 }
 
-async function loadCompany(id: string): Promise<Agent | null> {
-  try {
-    return await fetchAgent(id);
-  } catch {
-    return null;
-  }
-}
+const loadCompany = cache((id: string) => orNullIfMissing(fetchAgent(id)));
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
   const company = await loadCompany(id);
   if (!company) return {};
   const name = company.company_name || company.display_label;
-  return {
-    title: `${name} — үл хөдлөхийн компани | EasyPro`,
-    description: company.bio?.slice(0, 160) || `${name}-ийн идэвхтэй зарууд, агентууд`,
-  };
+  return pageMetadata({
+    title: `${name} — үл хөдлөхийн компани`,
+    description: truncate(company.bio || `${name}: идэвхтэй зарууд, агентууд, холбоо барих мэдээлэл.`),
+    path: `/companies/${company.id}`,
+    image: shareImageUrl(company.avatar_url),
+    imageAlt: name,
+  });
 }
 
 export default async function CompanyProfilePage({ params }: PageProps) {
@@ -84,6 +84,13 @@ export default async function CompanyProfilePage({ params }: PageProps) {
 
   return (
     <div className="bg-[#f4f6f9] pb-24 lg:pb-16">
+      <JsonLd data={agentJsonLd(company, `/companies/${company.id}`, name)} />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "Компаниуд", path: "/companies" },
+          { name, path: `/companies/${company.id}` },
+        ])}
+      />
       <div className="mx-auto max-w-7xl px-4 pt-6 md:px-6 md:pt-8">
         <nav className="mb-5 flex items-center gap-1.5 text-sm text-slate-500" aria-label="Breadcrumb">
           <Link href="/companies" className="transition hover:text-[#183E95]">
