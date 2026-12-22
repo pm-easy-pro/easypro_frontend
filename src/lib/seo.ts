@@ -90,6 +90,14 @@ function priceLabel(property: Property) {
   return property.listing_type === "rent" && !price.endsWith("/сар") ? `${price}/сар` : price;
 }
 
+/** Хаяг нь ихэвчлэн дүүргээрээ эхэлдэг тул давхардуулахгүй. */
+function locationLabel(property: Property) {
+  const district = formatDistrict(property.district);
+  const address = property.official_address;
+  if (!district || address?.includes(district)) return address;
+  return address ? `${district}, ${address}` : district;
+}
+
 export function propertyMetadata(property: Property): Metadata {
   const price = priceLabel(property);
   const floor = property.property_type === "land"
@@ -103,7 +111,7 @@ export function propertyMetadata(property: Property): Metadata {
       : null,
     Number(property.area_m2) > 0 ? formatArea(property.area_m2) : null,
     floor ? `${floor} давхар` : null,
-    [formatDistrict(property.district), property.official_address].filter(Boolean).join(", "),
+    locationLabel(property),
   ].filter(Boolean);
   const description = [facts.join(" · "), property.description].filter(Boolean).join(". ");
 
