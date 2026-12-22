@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Drawer, Modal } from "antd";
 import { Filter, Map, MapPinned } from "lucide-react";
@@ -17,7 +17,13 @@ import { SortDropdown } from "@/components/search/SortDropdown";
 import { ViewModeToggle, type ViewMode } from "@/components/search/ViewModeToggle";
 import { fetchFilterOptions, fetchProperties } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
-import { usePropertyFilters, type CatalogMode } from "@/hooks/usePropertyFilters";
+import { usePropertyFilters } from "@/hooks/usePropertyFilters";
+import {
+  catalogQuery,
+  catalogQueryKey,
+  type CatalogInitialData,
+  type CatalogMode,
+} from "@/lib/catalog";
 import { activeCategoryFilters } from "@/lib/category-filters";
 import type { FilterOptions, Property } from "@/types";
 
@@ -25,6 +31,8 @@ const VIEW_MODE_KEY = "easypro_view_mode";
 
 interface PropertiesPageProps {
   catalog?: CatalogMode;
+  /** Server дээр татсан анхны жагсаалт */
+  initialData?: CatalogInitialData;
 }
 
 function formatPriceChip(min?: string, max?: string) {
@@ -34,16 +42,16 @@ function formatPriceChip(min?: string, max?: string) {
   return `${minLabel} – ${maxLabel}`;
 }
 
-export function PropertiesPage({ catalog = "real_estate" }: PropertiesPageProps) {
+export function PropertiesPage({ catalog = "real_estate", initialData }: PropertiesPageProps) {
   const router = useRouter();
   const basePath = catalog === "land" ? "/land" : "/properties";
   const isLandCatalog = catalog === "land";
   const { filters, selectedLocations, setFilters, resetFilters, applyLocations } =
     usePropertyFilters({ basePath, catalog });
-  const [options, setOptions] = useState<FilterOptions | null>(null);
-  const [properties, setProperties] = useState<Property[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [options, setOptions] = useState<FilterOptions | null>(initialData?.options ?? null);
+  const [properties, setProperties] = useState<Property[]>(initialData?.list.results ?? []);
+  const [total, setTotal] = useState(initialData?.list.count ?? 0);
+  const [loading, setLoading] = useState(!initialData);
   const [locationOpen, setLocationOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
@@ -75,8 +83,9 @@ export function PropertiesPage({ catalog = "real_estate" }: PropertiesPageProps)
   };
 
   useEffect(() => {
+    if (options) return;
     fetchFilterOptions().then(setOptions).catch(console.error);
-  }, []);
+  }, [options]);
 
   const scopedOptions = useMemo<FilterOptions | null>(() => {
     if (!options) return null;
@@ -91,18 +100,7 @@ export function PropertiesPage({ catalog = "real_estate" }: PropertiesPageProps)
     };
   }, [options, isLandCatalog]);
 
-  const queryFilters = useMemo(() => {
-    if (isLandCatalog) {
-      return { ...filters, property_type: "land" };
-    }
-    // The Зарна/Түрээслүүлнэ tabs show "Зарна" when nothing is chosen, so the
-    // list must match it instead of mixing sale and rent listings.
-    return {
-      ...filters,
-      listing_type: filters.listing_type || "sell",
-      exclude_property_type: "land",
-    };
-  }, [filters, isLandCatalog]);
+  const queryFilters = useMemo(() => catalogQuery(filters, catalog), [filters, catalog]);
 
   const loadProperties = useCallback(async () => {
     setLoading(true);
@@ -119,9 +117,12 @@ export function PropertiesPage({ catalog = "real_estate" }: PropertiesPageProps)
     }
   }, [queryFilters]);
 
+  const initialKey = useRef(initialData?.key);
   useEffect(() => {
-    loadProperties();
-  }, [loadProperties]);
+    const alreadyLoaded = initialKey.current === catalogQueryKey(queryFilters);
+    initialKey.current = undefined;
+    if (!alreadyLoaded) loadProperties();
+  }, [loadProperties, queryFilters]);
 
   const chips = useMemo(() => {
     const list: { key: string; label: string }[] = [];

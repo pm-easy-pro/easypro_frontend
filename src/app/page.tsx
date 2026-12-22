@@ -7,10 +7,19 @@ import { HomeValueProps } from "@/components/home/HomeValueProps";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { PropertyCard } from "@/components/property/PropertyCard";
 import { PropertyGrid } from "@/components/property/PropertyGrid";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { fetchFilterOptions, fetchProperties } from "@/lib/api";
+import { pageMetadata, SITE_DESCRIPTION, SITE_TITLE, siteJsonLd } from "@/lib/seo";
 import type { FilterOptions, PaginatedResponse, Property } from "@/types";
 
 export const dynamic = "force-dynamic";
+
+export const metadata = pageMetadata({
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  path: "/",
+  absoluteTitle: true,
+});
 
 const EMPTY_PROPERTIES: PaginatedResponse<Property> = {
   count: 0,
@@ -76,6 +85,8 @@ export default async function HomePage() {
 
   return (
     <div className="bg-[#f4f6f9]">
+      <JsonLd data={siteJsonLd()} />
+      <h1 className="sr-only">Үл хөдлөх хөрөнгийн зар — орон сууц, хаус, газар худалдах, түрээслэх</h1>
       <HomeCategoryGrid propertyTypes={options.property_types} />
 
       {/* VIP зарууд — нүүрний carousel (үнийн санал: VIP 19,900₮ / 7 хоног) */}

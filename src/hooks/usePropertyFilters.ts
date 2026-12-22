@@ -4,9 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { isCategoryFilterParam } from "@/lib/category-filters";
+import { parseCatalogFilters, type CatalogMode } from "@/lib/catalog";
 import type { PropertyFilters } from "@/types";
-
-export type CatalogMode = "real_estate" | "land";
 
 interface UsePropertyFiltersOptions {
   basePath?: string;
@@ -18,20 +17,10 @@ export function usePropertyFilters(options: UsePropertyFiltersOptions = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const filters = useMemo<PropertyFilters>(() => {
-    const params: PropertyFilters = {};
-    searchParams.forEach((value, key) => {
-      if (value) (params as Record<string, string>)[key] = value;
-    });
-    if (catalog === "land") {
-      if (!params.property_type) params.property_type = "land";
-      // Land listings are sell-only.
-      if (params.listing_type && params.listing_type !== "sell") {
-        params.listing_type = "sell";
-      }
-    }
-    return params;
-  }, [searchParams, catalog]);
+  const filters = useMemo<PropertyFilters>(
+    () => parseCatalogFilters(searchParams.entries(), catalog),
+    [searchParams, catalog],
+  );
 
   const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
 

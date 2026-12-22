@@ -128,6 +128,16 @@ api.interceptors.response.use(
   },
 );
 
+/** 404 бол null. Бусад алдааг дамжуулна — API түр унахад зар «олдсонгүй» (404) болж индексээс хасагдахгүй. */
+export async function orNullIfMissing<T>(request: Promise<T>): Promise<T | null> {
+  try {
+    return await request;
+  } catch (error) {
+    if (axios.isAxiosError(error) && error.response?.status === 404) return null;
+    throw error;
+  }
+}
+
 export async function fetchProperties(params?: PropertyFilters) {
   const { data } = await api.get<PaginatedResponse<Property>>("/properties/", { params });
   return data;

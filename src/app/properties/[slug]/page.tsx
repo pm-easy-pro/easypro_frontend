@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { cache } from "react";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { ChevronRight } from "lucide-react";
@@ -14,8 +16,10 @@ import { PropertyQuickStats } from "@/components/property/PropertyQuickStats";
 import { PropertySpecifications } from "@/components/property/PropertySpecifications";
 import { PropertyViewTracker } from "@/components/property/PropertyViewTracker";
 import { RelatedProperties } from "@/components/property/RelatedProperties";
-import { fetchProperty } from "@/lib/api";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { fetchProperty, orNullIfMissing } from "@/lib/api";
 import { propertyPath } from "@/lib/propertyUrl";
+import { breadcrumbJsonLd, propertyJsonLd, propertyMetadata } from "@/lib/seo";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -23,15 +27,19 @@ interface PageProps {
 
 export const dynamic = "force-dynamic";
 
+const loadProperty = cache((slug: string) => orNullIfMissing(fetchProperty(slug)));
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const property = await loadProperty(slug);
+  return property ? propertyMetadata(property) : {};
+}
+
 export default async function PropertyDetailPage({ params }: PageProps) {
   const { slug } = await params;
 
-  let property;
-  try {
-    property = await fetchProperty(slug);
-  } catch {
-    notFound();
-  }
+  const property = await loadProperty(slug);
+  if (!property) notFound();
 
   // Old numeric links (/properties/123) and stale titles redirect to the canonical slug URL.
   if (property.slug && decodeURIComponent(slug) !== property.slug) {
@@ -45,6 +53,15 @@ export default async function PropertyDetailPage({ params }: PageProps) {
 
   return (
     <AmenityPinProvider>
+      <JsonLd data={propertyJsonLd(property)} />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          property.property_type === "land"
+            ? { name: "Газар", path: "/land" }
+            : { name: "Үл хөдлөх", path: "/properties" },
+          { name: property.title, path: propertyPath(property) },
+        ])}
+      />
       <PropertyViewTracker propertyId={property.id} />
       <div className="bg-[#f4f6f9]">
         <div className="mx-auto max-w-7xl px-4 pb-28 pt-6 md:px-6 md:pb-16 md:pt-8">
