@@ -31,6 +31,24 @@ function Recenter({ target, zoom }: { target: LatLng; zoom?: number }) {
 }
 
 /**
+ * Leaflet only re-measures itself on window resize. The listing wizard mounts this map inside a
+ * hidden step (0×0), so without this it stays unmeasured: few tiles load and the pin sits in the corner.
+ */
+function SyncSize() {
+  const map = useMap();
+  useEffect(() => {
+    const container = map.getContainer();
+    const observer = new ResizeObserver(() => {
+      // Skip while hidden; invalidateSize keeps the current centre once visible again
+      if (container.clientWidth > 0 && container.clientHeight > 0) map.invalidateSize();
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [map]);
+  return null;
+}
+
+/**
  * Free geocoding via OpenStreetMap Nominatim (no key).
  * Usage policy: ≤1 request/second — the debounce keeps us under that.
  */
@@ -150,6 +168,7 @@ export default function LeafletPicker({
             <TileLayer {...STREET_TILES} />
           </LayersControl.BaseLayer>
         </LayersControl>
+        <SyncSize />
         <Recenter target={value || fallback} zoom={value ? followZoom : 13} />
         <ClickHandler onPick={onPick} />
         {value ? <Marker position={value} icon={propertyPin} /> : null}
